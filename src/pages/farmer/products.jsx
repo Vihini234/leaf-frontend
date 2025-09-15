@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import SidebarLayout from '@/components/layouts/SidebarLayout.jsx';
@@ -40,8 +39,7 @@ const FarmerProducts = () => {
       await farmerService.updateInventory(productId, { quantity_available: qty }, user.id);
       toast.success('Inventory updated!');
       setInventoryEdits((prev) => ({ ...prev, [productId]: undefined }));
-  setPageIndex(0);
-  fetchProducts(0, pageSize);
+      fetchProducts(pageIndex, pageSize);
     } catch (err) {
       toast.error(err.message || 'Failed to update inventory');
     } finally {
@@ -49,14 +47,17 @@ const FarmerProducts = () => {
     }
   };
 
-
   // Removed unused reset function
 
   const fetchProducts = async (pageIdx = 0, size = 10) => {
     if (!user?.id) return;
     setLoading(true);
     try {
-      const response = await farmerService.getProducts({ farmerId: user.id, page: pageIdx + 1, limit: size });
+      const response = await farmerService.getProducts({
+        farmerId: user.id,
+        page: pageIdx + 1,
+        limit: size,
+      });
       if (response.success && Array.isArray(response.data)) {
         setProducts(response.data);
         setTotalItems(response.pagination?.total_items ?? response.data.length);
@@ -74,7 +75,6 @@ const FarmerProducts = () => {
     fetchProducts(pageIndex, pageSize);
   }, [user, pageIndex, pageSize]);
 
-
   // No infinite scroll for datagrid
 
   const handleDeleteProduct = async (productId) => {
@@ -83,8 +83,7 @@ const FarmerProducts = () => {
       const response = await farmerService.deleteProduct(productId, user.id);
       if (response.success) {
         toast.success('Product deleted successfully!');
-    setPageIndex(0);
-    fetchProducts(0, pageSize);
+        fetchProducts(pageIndex, pageSize);
       } else {
         toast.error(response.message || 'Failed to delete product');
       }
@@ -95,13 +94,10 @@ const FarmerProducts = () => {
     }
   };
 
-
-
   const handleStatusChange = async (productId, is_active) => {
     try {
       await farmerService.updateProduct(productId, { is_active }, user?.id);
-    setPageIndex(0);
-    fetchProducts(0, pageSize);
+      fetchProducts(pageIndex, pageSize);
     } catch (err) {
       toast.error(err.message || 'Failed to update status');
     }
@@ -115,17 +111,27 @@ const FarmerProducts = () => {
       width: 80,
       cell: ({ row }) => (
         <img
-          src={row.original.image_url ? `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}${row.original.image_url}` : `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}/uploads/products/default.jpg`}
+          src={
+            row.original.image_url
+              ? `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}${row.original.image_url}`
+              : `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}/uploads/products/default.jpg`
+          }
           alt={row.original.localized_name || row.original.name}
           className="w-14 h-14 object-cover rounded border"
-          onError={e => { e.target.onerror = null; e.target.src = `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}/uploads/products/default.jpg`; }}
+          onError={(e) => {
+            e.target.onerror = null;
+            e.target.src = `${import.meta.env.VITE_IMAGE_HOST_BASE_URL || 'http://localhost:8000'}/uploads/products/default.jpg`;
+          }}
         />
       ),
     },
     {
       header: t('productName'),
       accessorKey: 'localized_names',
-      cell: ({ row }) => row.original.localized_names?.[i18n.language] || row.original.localized_name || row.original.name,
+      cell: ({ row }) =>
+        row.original.localized_names?.[i18n.language] ||
+        row.original.localized_name ||
+        row.original.name,
       width: 180,
     },
     {
@@ -139,7 +145,10 @@ const FarmerProducts = () => {
       accessorKey: 'price',
       cell: ({ row }) => {
         const p = row.original;
-        const discount = p.discounted_price && parseFloat(p.discounted_price) > 0 && parseFloat(p.discounted_price) < parseFloat(p.price);
+        const discount =
+          p.discounted_price &&
+          parseFloat(p.discounted_price) > 0 &&
+          parseFloat(p.discounted_price) < parseFloat(p.price);
         return (
           <span>
             {discount ? (
@@ -151,7 +160,9 @@ const FarmerProducts = () => {
               p.price
             )}
             {p.amount_per_unit && p.unit && (
-              <span className="text-xs text-gray-500 ml-1">/ {p.amount_per_unit} {p.unit}</span>
+              <span className="text-xs text-gray-500 ml-1">
+                / {p.amount_per_unit} {p.unit}
+              </span>
             )}
           </span>
         );
@@ -169,7 +180,7 @@ const FarmerProducts = () => {
       cell: ({ row }) => (
         <Switch
           checked={row.original.is_active === 1}
-          onCheckedChange={checked => handleStatusChange(row.original.id, checked ? 1 : 0)}
+          onCheckedChange={(checked) => handleStatusChange(row.original.id, checked ? 1 : 0)}
         />
       ),
       width: 80,
@@ -182,8 +193,18 @@ const FarmerProducts = () => {
           <Button size="sm" variant="info" onClick={() => setEditProduct(row.original)}>
             <Pencil className="h-4 w-4 mr-1" /> {t('edit')}
           </Button>
-          <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white px-2 py-1" disabled={deletingId === row.original.id} onClick={() => handleDeleteProduct(row.original.id)}>
-            {deletingId === row.original.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />} {t('delete')}
+          <Button
+            size="sm"
+            className="bg-red-600 hover:bg-red-700 text-white px-2 py-1"
+            disabled={deletingId === row.original.id}
+            onClick={() => handleDeleteProduct(row.original.id)}
+          >
+            {deletingId === row.original.id ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4 mr-1" />
+            )}{' '}
+            {t('delete')}
           </Button>
         </div>
       ),
@@ -194,7 +215,11 @@ const FarmerProducts = () => {
   return (
     <SidebarLayout
       role="farmer"
-      title={<span className="text-xl font-bold text-gray-900 dark:text-white leading-tight">{t('myProducts')}</span>}
+      title={
+        <span className="text-xl font-bold text-gray-900 dark:text-white leading-tight">
+          {t('myProducts')}
+        </span>
+      }
       subtitle={t('manageAndViewYourFarmProducts')}
     >
       <DataTable
@@ -219,8 +244,8 @@ const FarmerProducts = () => {
           setEditProduct(null);
         }}
         onProductAdded={() => {
-            setPageIndex(0);
-            fetchProducts(0, pageSize);
+          setPageIndex(0);
+          fetchProducts(0, pageSize);
         }}
         product={editProduct ? { ...editProduct, product_id: editProduct.id } : null}
       />
