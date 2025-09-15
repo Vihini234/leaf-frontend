@@ -32,4 +32,10 @@ export const reviewService = {
     const response = await api.get(`/orders/${orderId}/reviews`);
     return response.data;
   },
+
+  // Delete a review by id
+  deleteReview: async (reviewId) => {
+    const response = await api.delete(`/reviews/${reviewId}`);
+    return response.data;
+  },
 };

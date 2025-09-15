@@ -24,7 +24,8 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
-  Star
+  Star,
+  Trash2
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
@@ -42,6 +43,7 @@ export default function OrderDetails() {
   const [loading, setLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [editingReviews, setEditingReviews] = useState({});
+  const [deletingReviews, setDeletingReviews] = useState({});
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
@@ -162,6 +164,20 @@ export default function OrderDetails() {
       ...prev,
       [itemId]: !prev[itemId]
     }));
+  };
+
+  const handleDeleteReview = async (reviewId, itemId) => {
+    try {
+      setDeletingReviews(prev => ({ ...prev, [itemId]: true }));
+      await reviewService.deleteReview(reviewId);
+      // Refresh reviews after deletion
+      await handleReviewSubmitted();
+    } catch (error) {
+      console.error('Failed to delete review:', error);
+      alert('Failed to delete review. Please try again.');
+    } finally {
+      setDeletingReviews(prev => ({ ...prev, [itemId]: false }));
+    }
   };
 
   const renderStars = (rating) => {
@@ -408,15 +424,32 @@ export default function OrderDetails() {
                               )}
                             </div>
                             {existingReview && !editingReviews[item.id] && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => toggleReviewEdit(item.id)}
-                                className="h-8 px-2 text-xs"
-                              >
-                                <Edit3 className="h-3 w-3 mr-1" />
-                                Edit
-                              </Button>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => toggleReviewEdit(item.id)}
+                                  className="h-8 px-2 text-xs"
+                                  disabled={deletingReviews[item.id]}
+                                >
+                                  <Edit3 className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteReview(existingReview.id, item.id)}
+                                  className="h-8 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  disabled={deletingReviews[item.id]}
+                                >
+                                  {deletingReviews[item.id] ? (
+                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3 w-3 mr-1" />
+                                  )}
+                                  Delete
+                                </Button>
+                              </div>
                             )}
                           </div>
 
