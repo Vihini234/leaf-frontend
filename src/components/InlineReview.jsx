@@ -61,36 +61,70 @@ export default function InlineReview({ productId, userId, orderItemId, existingR
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2 mt-2">
-      <div className="flex items-center gap-1">
-        {[1,2,3,4,5].map(star => (
-          <button
-            key={star}
-            type="button"
-            className={`text-xl ${star <= rating ? 'text-yellow-400' : 'text-gray-300'}`}
-            onClick={() => setRating(star)}
+    <div className="space-y-3">
+      {existingReview && (
+        <div className="text-sm text-green-600 dark:text-green-400 font-medium">
+          ✓ You have reviewed this product
+        </div>
+      )}
+      
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Rating
+          </label>
+          <div className="flex items-center gap-1">
+            {[1,2,3,4,5].map(star => (
+              <button
+                key={star}
+                type="button"
+                className={`text-2xl transition-colors ${
+                  star <= rating ? 'text-yellow-400 hover:text-yellow-500' : 'text-gray-300 hover:text-gray-400'
+                }`}
+                onClick={() => setRating(star)}
+                disabled={submitting || disabled}
+                aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+              >
+                ★
+              </button>
+            ))}
+            {rating > 0 && (
+              <span className="ml-2 text-sm text-gray-500">
+                {rating} out of 5 stars
+              </span>
+            )}
+          </div>
+        </div>
+        
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Comment (optional)
+          </label>
+          <textarea
+            className="w-full border border-gray-300 dark:border-gray-600 rounded-md p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
+            placeholder="Share your experience with this product..."
+            value={comment}
+            onChange={e => setComment(e.target.value)}
+            rows={3}
             disabled={submitting || disabled}
-            aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-      <textarea
-        className="border rounded p-2 text-sm"
-        placeholder="Write a review..."
-        value={comment}
-        onChange={e => setComment(e.target.value)}
-        rows={2}
-        disabled={submitting || disabled}
-      />
-      <button
-        type="submit"
-        className="bg-primary text-white px-3 py-1 rounded disabled:opacity-60"
-        disabled={submitting || disabled}
-      >
-        {submitting ? (existingReview ? 'Updating...' : 'Submitting...') : (existingReview ? 'Update Review' : 'Submit Review')}
-      </button>
-    </form>
+          />
+        </div>
+        
+        <button
+          type="submit"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+          disabled={submitting || disabled || !rating}
+        >
+          {submitting ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+              {existingReview ? 'Updating...' : 'Submitting...'}
+            </span>
+          ) : (
+            existingReview ? 'Update Review' : 'Submit Review'
+          )}
+        </button>
+      </form>
+    </div>
   );
 }

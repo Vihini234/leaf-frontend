@@ -20,7 +20,11 @@ import {
   CreditCard,
   CheckCircle,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Edit3,
+  Star
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
@@ -37,6 +41,8 @@ export default function OrderDetails() {
   const [orderReviews, setOrderReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
+  const [editingReviews, setEditingReviews] = useState({});
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
@@ -150,6 +156,35 @@ export default function OrderDetails() {
     } finally {
       setReviewsLoading(false);
     }
+  };
+
+  const toggleReviewsSection = () => {
+    setShowReviews(prev => !prev);
+  };
+
+  const toggleReviewEdit = (itemId) => {
+    setEditingReviews(prev => ({
+      ...prev,
+      [itemId]: !prev[itemId]
+    }));
+  };
+
+  const renderStars = (rating) => {
+    return (
+      <div className="flex items-center gap-1">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Star
+            key={star}
+            className={`h-3 w-3 ${
+              star <= rating
+                ? 'text-yellow-400 fill-current'
+                : 'text-gray-300'
+            }`}
+          />
+        ))}
+        <span className="ml-1 text-xs text-gray-500">({rating})</span>
+      </div>
+    );
   };
 
   const getOrderTimeline = (order) => {
@@ -340,51 +375,121 @@ export default function OrderDetails() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {order.items?.map((item) => {
-                    const existingReview = orderReviews.find(r =>
-                      r.product_id === (item.product_id || item.id) &&
-                      r.order_item_id === item.id
-                    );
-
-                    return (
-                      <div key={item.id} className="border rounded-lg p-4 bg-gray-50 dark:bg-gray-800">
-                        <div className="flex items-start justify-between mb-4">
-                          <div className="flex-1">
-                            <h5 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                              {item.product_name}
-                            </h5>
-                            <div className="grid grid-cols-2 gap-4 text-sm text-gray-600 dark:text-gray-400">
-                              <div>
-                                <span className="font-medium">Quantity:</span> {item.quantity}
-                              </div>
-                              <div>
-                                <span className="font-medium">Unit Price:</span> Rs. {item.unit_price}
-                              </div>
-                              <div>
-                                <span className="font-medium">Per:</span> {item.amount_per_unit} {item.unit}
-                              </div>
-                              <div>
-                                <span className="font-medium">Total:</span> Rs. {item.total_price}
-                              </div>
-                            </div>
-                          </div>
+                <div className="space-y-3">
+                  {order.items?.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                      <div className="flex-1">
+                        <h5 className="font-semibold text-gray-900 dark:text-white">
+                          {item.product_name}
+                        </h5>
+                        <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400 mt-1">
+                          <span>Qty: {item.quantity}</span>
+                          <span>@ Rs. {item.unit_price}/{item.unit}</span>
+                          <span>Total: Rs. {item.total_price}</span>
                         </div>
-
-                        <Separator className="my-4" />
-
-                        {/* Review Section */}
-                        <InlineReview
-                          productId={item.product_id || item.id}
-                          userId={user.id}
-                          orderItemId={item.id}
-                          existingReview={existingReview}
-                          disabled={reviewsLoading}
-                          onReviewSubmitted={handleReviewSubmitted}
-                        />
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Reviews Section */}
+                <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                  <button
+                    onClick={toggleReviewsSection}
+                    className="flex items-center justify-between w-full text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Star className="h-5 w-5 text-yellow-400" />
+                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                        Product Reviews
+                      </h3>
+                      <Badge variant="secondary" className="text-xs">
+                        {orderReviews.filter(r => r.user_id === user.id).length} of {order.items?.length || 0}
+                      </Badge>
+                    </div>
+                    {showReviews ? (
+                      <ChevronUp className="h-5 w-5 text-gray-400" />
+                    ) : (
+                      <ChevronDown className="h-5 w-5 text-gray-400" />
+                    )}
+                  </button>
+
+                  {showReviews && (
+                    <div className="mt-4 space-y-4">
+                      {order.items?.map((item) => {
+                        const existingReview = orderReviews.find(r =>
+                          r.order_item_id === item.id &&
+                          r.user_id === user.id
+                        );
+
+                        return (
+                          <div key={item.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                            <div className="flex items-center justify-between mb-3">
+                              <h4 className="font-medium text-gray-900 dark:text-white">
+                                {item.product_name}
+                              </h4>
+                              {existingReview && !editingReviews[item.id] && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => toggleReviewEdit(item.id)}
+                                  className="h-8 px-2 text-xs"
+                                >
+                                  <Edit3 className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                              )}
+                            </div>
+
+                            {existingReview && !editingReviews[item.id] ? (
+                              <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+                                <div className="flex items-center justify-between mb-2">
+                                  {renderStars(existingReview.rating)}
+                                  <span className="text-xs text-gray-500">
+                                    {new Date(existingReview.created_at).toLocaleDateString()}
+                                  </span>
+                                </div>
+                                {existingReview.comment && (
+                                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                                    {existingReview.comment}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <div>
+                                {editingReviews[item.id] && existingReview && (
+                                  <div className="flex justify-end mb-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => toggleReviewEdit(item.id)}
+                                      className="h-8 px-2 text-xs"
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                )}
+                                <InlineReview
+                                  productId={item.product_id || item.id}
+                                  userId={user.id}
+                                  orderItemId={item.id}
+                                  existingReview={editingReviews[item.id] ? existingReview : null}
+                                  disabled={reviewsLoading}
+                                  onReviewSubmitted={() => {
+                                    handleReviewSubmitted();
+                                    setEditingReviews(prev => ({
+                                      ...prev,
+                                      [item.id]: false
+                                    }));
+                                  }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
