@@ -7,6 +7,7 @@ import { DynamicHome } from '@/components/DynamicHome';
 import AdminHome from '@/pages/admin';
 import CustomerHome from '@/pages/customer';
 import OrderHistory from '@/pages/customer/order-history.jsx';
+import OrderDetails from '@/pages/customer/order-details.jsx';
 import FarmerHome from '@/pages/farmer';
 import FarmDetails from '@/pages/farmer/farm-details';
 import DeliveryAgentHome from '@/pages/delivery-agent';
@@ -55,6 +56,7 @@ const App = () => {
                 <Route path="/cart/checkout" element={<Checkout />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/customer/orders" element={<OrderHistory />} />
+                <Route path="/customer/orders/:orderId" element={<OrderDetails />} />
                 <Route path="/admin/localization" element={<AdminLocalization />} />
               </Route>
 

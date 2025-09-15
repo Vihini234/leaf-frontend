@@ -1,174 +1,247 @@
 
 
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { orderService } from '@/lib/services';
 import { Card } from '@/components/ui/card';
-import { Loader2, PackageOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { 
+  Loader2, 
+  PackageOpen, 
+  Calendar,
+  MapPin,
+  Truck,
+  Clock,
+  Package,
+  Receipt,
+  ArrowRight,
+  Eye
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
 import { cn } from '@/lib/utils';
 
-import InlineReview from '@/components/InlineReview.jsx';
-import { reviewService } from '@/lib/services/reviewService';
-
 export default function OrderHistory() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState({});
-  // Store reviews per order: { [orderId]: [reviews] }
-  const [orderReviews, setOrderReviews] = useState({});
-  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   useEffect(() => {
-    async function fetchOrdersAndReviews() {
+    async function fetchOrders() {
       if (!user?.id) return;
       setLoading(true);
-      setReviewsLoading(true);
       try {
         const ordersRes = await orderService.listOrders(user.id);
-        if (ordersRes.data && ordersRes.data.success) {
+        if (ordersRes.data?.success) {
           setOrders(ordersRes.data.data);
-          // Fetch reviews for each order
-          const reviewsMap = {};
-          await Promise.all(
-            ordersRes.data.data.map(async (order) => {
-              try {
-                const res = await reviewService.getOrderReviews(order.id);
-                if (res && Array.isArray(res.data)) {
-                  reviewsMap[order.id] = res.data;
-                } else if (res && res.success && Array.isArray(res.data)) {
-                  reviewsMap[order.id] = res.data;
-                } else {
-                  reviewsMap[order.id] = [];
-                }
-              } catch {
-                reviewsMap[order.id] = [];
-              }
-            })
-          );
-          setOrderReviews(reviewsMap);
         } else {
           setOrders([]);
-          setOrderReviews({});
         }
       } finally {
         setLoading(false);
-        setReviewsLoading(false);
       }
     }
-    fetchOrdersAndReviews();
+    fetchOrders();
   }, [user]);
 
-  const statusColor = (status) => {
-    switch (status) {
-      case 'pending': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'processing': return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'completed': return 'bg-green-100 text-green-800 border-green-200';
-      case 'cancelled': return 'bg-red-100 text-red-800 border-red-200';
-      default: return 'bg-gray-100 text-gray-700 border-gray-200';
-    }
+  const getStatusConfig = (status) => {
+    const configs = {
+      pending: {
+        color: 'bg-yellow-50 text-yellow-700 border-yellow-200',
+        icon: Clock,
+        label: 'Pending',
+        description: 'Order is being processed'
+      },
+      confirmed: {
+        color: 'bg-blue-50 text-blue-700 border-blue-200',
+        icon: Package,
+        label: 'Confirmed',
+        description: 'Order confirmed and preparing'
+      },
+      processing: {
+        color: 'bg-purple-50 text-purple-700 border-purple-200',
+        icon: Package,
+        label: 'Processing',
+        description: 'Order is being prepared'
+      },
+      shipped: {
+        color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        icon: Truck,
+        label: 'Shipped',
+        description: 'Order is on the way'
+      },
+      delivered: {
+        color: 'bg-green-50 text-green-700 border-green-200',
+        icon: PackageOpen,
+        label: 'Delivered',
+        description: 'Order delivered successfully'
+      },
+      cancelled: {
+        color: 'bg-red-50 text-red-700 border-red-200',
+        icon: Clock,
+        label: 'Cancelled',
+        description: 'Order was cancelled'
+      }
+    };
+    return configs[status] || configs.pending;
   };
 
-  const toggleExpand = (id) => {
-    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return {
+      date: date.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric', 
+        year: 'numeric' 
+      }),
+      time: date.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      })
+    };
+  };
+
+  const handleViewOrder = (orderId) => {
+    navigate(`/customer/orders/${orderId}`);
   };
 
   return (
     <TopNavLayout>
       {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="flex justify-center items-center min-h-[50vh]">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+            <p className="text-gray-500">{t('loadingOrders') || 'Loading your orders...'}</p>
+          </div>
         </div>
       ) : (
-        <div className="max-w-3xl mx-auto py-8">
-          <h1 className="text-2xl font-bold mb-6 flex items-center gap-2">
-            {t('orderHistory') || 'Order History'}
-          </h1>
-          {orders.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-              <PackageOpen className="w-12 h-12 mb-2 text-gray-300" />
-              <div className="font-medium mb-1">{t('noOrdersFound') || 'No orders found.'}</div>
-              <div className="text-xs">{t('ordersAppearHere') || 'Your orders will appear here once placed.'}</div>
+        <div className="max-w-4xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+          {/* Header */}
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-2">
+              <Receipt className="h-8 w-8 text-primary" />
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                {t('orderHistory') || 'Order History'}
+              </h1>
             </div>
+            <p className="text-gray-600 dark:text-gray-400">
+              {t('trackAndManageOrders') || 'Track and manage all your orders in one place'}
+            </p>
+            {orders.length > 0 && (
+              <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
+                <span className="flex items-center gap-1">
+                  <Package className="h-4 w-4" />
+                  {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {orders.length === 0 ? (
+            <Card className="text-center py-16">
+              <div className="flex flex-col items-center justify-center space-y-4">
+                <div className="bg-gray-100 dark:bg-gray-800 rounded-full p-6">
+                  <PackageOpen className="w-12 h-12 text-gray-400" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
+                    {t('noOrdersFound') || 'No orders yet'}
+                  </h3>
+                  <p className="text-gray-500 dark:text-gray-400 max-w-md">
+                    {t('ordersAppearHere') || 'Your orders will appear here once you make your first purchase. Start shopping to see your order history.'}
+                  </p>
+                </div>
+                <Button className="mt-4" onClick={() => navigate('/customer/products')}>
+                  {t('startShopping') || 'Start Shopping'}
+                </Button>
+              </div>
+            </Card>
           ) : (
             <div className="space-y-6">
-              {orders.map(order => (
-                <Card key={order.id} className="p-4 shadow-sm">
-                  <div className="flex justify-between items-center mb-2">
-                    <div>
-                      <span className="font-semibold">{t('order')} #{order.id}</span>
-                      <span className="ml-4 text-xs text-gray-500">{new Date(order.placed_at).toLocaleString()}</span>
-                    </div>
-                    <span className={cn('text-xs px-2 py-1 rounded border font-semibold', statusColor(order.status))}>
-                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center mb-2">
-                    <div className="text-sm text-gray-700">
-                      <span className="font-semibold">{t('total') || 'Total'}:</span> Rs. {order.total_amount}
-                    </div>
-                    <button
-                      className="flex items-center gap-1 text-xs text-primary hover:underline focus:outline-none"
-                      onClick={() => toggleExpand(order.id)}
-                      aria-label={expanded[order.id] ? 'Collapse details' : 'Expand details'}
-                    >
-                      {expanded[order.id] ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      {expanded[order.id] ? t('hideDetails') || 'Hide Details' : t('showDetails') || 'Show Details'}
-                    </button>
-                  </div>
-                  <div className="text-xs text-gray-500 mb-2">
-                    {order.delivery_address}
-                  </div>
-                  {expanded[order.id] && (
-                    <div className="divide-y divide-gray-200 mt-2">
-                      <div className="font-semibold text-gray-700 mb-2">{t('items') || 'Items'}</div>
-                      {order.items.map(item => (
-                        <div key={item.id} className="py-2 flex flex-col gap-1 border-b last:border-b-0">
-                          <div className="flex items-center gap-3">
-                            <div className="flex-1">
-                              <div className="font-medium">{item.product_name}</div>
-                              <div className="text-xs text-gray-500">
-                                {item.quantity} x Rs. {item.unit_price} / {item.amount_per_unit} {item.unit}
-                              </div>
-                            </div>
-                            <div className="font-bold">Rs. {item.total_price}</div>
+              {orders.map(order => {
+                const statusConfig = getStatusConfig(order.status);
+                const StatusIcon = statusConfig.icon;
+                const orderDate = formatDate(order.placed_at);
+                
+                return (
+                  <Card key={order.id} className="overflow-hidden hover:shadow-lg transition-shadow duration-200">
+                    {/* Order Header */}
+                    <div className="p-6 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-4">
+                          <div className="bg-white dark:bg-gray-800 rounded-full p-3 shadow-sm">
+                            <StatusIcon className="h-6 w-6 text-primary" />
                           </div>
-                          {/* Inline review form for each product */}
-                          {(() => {
-                            // Find if user has already reviewed this product/order item in this order
-                            const reviewsForOrder = orderReviews[order.id] || [];
-                            const existingReview = reviewsForOrder.find(r =>
-                              r.product_id === (item.product_id || item.id) &&
-                              r.order_item_id === item.id
-                            );
-                            return (
-                              <InlineReview
-                                productId={item.product_id || item.id}
-                                userId={user.id}
-                                orderItemId={item.id}
-                                existingReview={existingReview}
-                                disabled={reviewsLoading}
-                                onReviewSubmitted={async () => {
-                                  // Refresh reviews for this order after submit
-                                  try {
-                                    const res = await reviewService.getOrderReviews(order.id);
-                                    setOrderReviews(prev => ({ ...prev, [order.id]: (res && Array.isArray(res.data)) ? res.data : [] }));
-                                  } catch {
-                                    setOrderReviews(prev => ({ ...prev, [order.id]: [] }));
-                                  }
-                                }}
-                              />
-                            );
-                          })()}
+                          <div>
+                            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                              {t('order')} #{order.id}
+                            </h3>
+                            <div className="flex items-center gap-4 text-sm text-gray-500">
+                              <span className="flex items-center gap-1">
+                                <Calendar className="h-4 w-4" />
+                                {orderDate.date} at {orderDate.time}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Package className="h-4 w-4" />
+                                {order.items?.length || 0} {(order.items?.length || 0) === 1 ? 'item' : 'items'}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      ))}
+                        
+                        <Badge className={cn('px-3 py-1 text-sm font-medium border', statusConfig.color)}>
+                          {statusConfig.label}
+                        </Badge>
+                      </div>
+
+                      {/* Order Summary */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm">
+                          <div className="text-sm text-gray-500 mb-1">{t('total') || 'Total Amount'}</div>
+                          <div className="text-xl font-bold text-gray-900 dark:text-white">
+                            Rs. {order.total_amount}
+                          </div>
+                        </div>
+                        
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm">
+                          <div className="text-sm text-gray-500 mb-1">{t('status') || 'Status'}</div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {statusConfig.description}
+                          </div>
+                        </div>
+                        
+                        {order.delivery_address && (
+                          <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm">
+                            <div className="text-sm text-gray-500 mb-1 flex items-center gap-1">
+                              <MapPin className="h-4 w-4" />
+                              {t('deliveryAddress') || 'Delivery Address'}
+                            </div>
+                            <div className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
+                              {order.delivery_address}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* View Details Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full mt-2"
+                        onClick={() => handleViewOrder(order.id)}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        {t('viewOrderDetails') || 'View Order Details'}
+                        <ArrowRight className="h-4 w-4 ml-2" />
+                      </Button>
                     </div>
-                  )}
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </div>
