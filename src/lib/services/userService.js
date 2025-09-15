@@ -27,6 +27,18 @@ export const userService = {
     });
     return response.data;
   },
+
+  // Get all delivery agents (Admin only) - GET /api/admin/delivery-agents
+  getDeliveryAgents: async () => {
+    const response = await api.get('/admin/delivery-agents');
+    return response.data.data || [];
+  },
+
+  // Get all users (Admin only) - GET /api/admin/users
+  getAllUsers: async () => {
+    const response = await api.get('/admin/users');
+    return response.data.data || [];
+  },
 };
 
 export default userService;

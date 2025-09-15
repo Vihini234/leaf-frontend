@@ -1,11 +1,13 @@
 import { SidebarLayout } from '@/components/layouts/SidebarLayout';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Users, Package, ShoppingBag } from 'lucide-react';
+import { BarChart3, Users, Package, ShoppingBag, Truck } from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
+import { useNavigate } from 'react-router-dom';
 
 export default function AdminHome() {
   const { formatPrice } = useCurrency();
+  const navigate = useNavigate();
 
   const stats = [
     { title: 'Total Users', value: '1,247', icon: Users, change: '+12%' },
@@ -41,7 +43,11 @@ export default function AdminHome() {
         <Card className="p-6">
           <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
           <div className="flex flex-wrap gap-3">
-            <Button>Add New User</Button>
+            <Button onClick={() => navigate('/admin/delivery-management')}>
+              <Truck className="h-4 w-4 mr-2" />
+              Delivery Management
+            </Button>
+            <Button variant="outline">Add New User</Button>
             <Button variant="outline">View Reports</Button>
             <Button variant="outline">Manage Products</Button>
             <Button variant="outline">System Settings</Button>
