@@ -21,6 +21,9 @@ import {
   Users,
   X,
   Tractor,
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -38,6 +41,7 @@ import {
 export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [expandedMenus, setExpandedMenus] = useState(new Set(['manage'])); // Default expand "manage"
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -57,10 +61,18 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
   const roleMenus = {
     admin: [
       { icon: Home, label: t('dashboard'), href: '/' },
-      { icon: Truck, label: 'Delivery Management', href: '/admin/delivery-management', disabled: false },
-      { icon: Users, label: 'Users', href: '/admin/users', disabled: false },
-      { icon: Package, label: 'Products', href: '/admin/products', disabled: false },
-      { icon: ShoppingBag, label: 'Orders', href: '/admin/orders', disabled: false },
+      {
+        icon: FolderOpen,
+        label: 'Manage',
+        key: 'manage',
+        isNested: true,
+        children: [
+          { icon: Users, label: 'Users', href: '/admin/users' },
+          { icon: Truck, label: 'Delivery', href: '/admin/delivery-management' },
+          { icon: Package, label: 'Products', href: '/admin/products' },
+          { icon: ShoppingBag, label: 'Orders', href: '/admin/orders' },
+        ]
+      },
       { icon: BarChart3, label: 'Analytics', href: '/admin/analytics', disabled: false },
       { icon: Settings, label: 'Settings', href: '/admin/settings', disabled: false },
       { icon: Flag, label: 'Localization', href: '/admin/localization', disabled: false },
@@ -85,6 +97,18 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
   const handleMenuItemClick = (href) => {
     navigate(href);
     setSidebarOpen(false); // Close mobile sidebar after navigation
+  };
+
+  const toggleNestedMenu = (key) => {
+    setExpandedMenus(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(key)) {
+        newSet.delete(key);
+      } else {
+        newSet.add(key);
+      }
+      return newSet;
+    });
   };
 
   return (
@@ -130,21 +154,69 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
           {/* Navigation */}
           <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto min-h-0">
             {menuItems.map((item) => (
-              <button
-                key={item.href}
-                onClick={() => handleMenuItemClick(item.href)}
-                className={cn(
-                  'w-full flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors text-left',
-                  location.pathname === item.href
-                    ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white',
-                  item.disabled && 'opacity-50 cursor-not-allowed'
+              <div key={item.href || item.key}>
+                {item.isNested ? (
+                  // Nested menu item
+                  <div>
+                    <button
+                      onClick={() => toggleNestedMenu(item.key)}
+                      className={cn(
+                        'w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-md transition-colors text-left',
+                        'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white'
+                      )}
+                    >
+                      <div className="flex items-center">
+                        <item.icon className="mr-3 h-5 w-5" />
+                        {item.label}
+                      </div>
+                      {expandedMenus.has(item.key) ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
+                    </button>
+                    
+                    {/* Nested items */}
+                    {expandedMenus.has(item.key) && (
+                      <div className="ml-4 mt-1 space-y-1">
+                        {item.children.map((child) => (
+                          <button
+                            key={child.href}
+                            onClick={() => handleMenuItemClick(child.href)}
+                            className={cn(
+                              'w-full flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors text-left',
+                              location.pathname === child.href
+                                ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100'
+                                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white',
+                              child.disabled && 'opacity-50 cursor-not-allowed'
+                            )}
+                            disabled={child.disabled}
+                          >
+                            <child.icon className="mr-3 h-4 w-4" />
+                            {child.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  // Regular menu item
+                  <button
+                    onClick={() => handleMenuItemClick(item.href)}
+                    className={cn(
+                      'w-full flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors text-left',
+                      location.pathname === item.href
+                        ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white',
+                      item.disabled && 'opacity-50 cursor-not-allowed'
+                    )}
+                    disabled={item.disabled}
+                  >
+                    <item.icon className="mr-3 h-5 w-5" />
+                    {item.label}
+                  </button>
                 )}
-                disabled={item.disabled}
-              >
-                <item.icon className="mr-3 h-5 w-5" />
-                {item.label}
-              </button>
+              </div>
             ))}
           </nav>
 
