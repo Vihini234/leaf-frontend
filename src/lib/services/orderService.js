@@ -24,9 +24,21 @@ const orderService = {
 
   // Admin methods
   // Get all orders (Admin only) - GET /api/admin/orders
-  async getAllOrders() {
-    const response = await api.get('/admin/orders');
+  async getAllOrders(filters = {}) {
+    const response = await api.get('/admin/orders', { params: filters });
     return response.data.data || [];
+  },
+
+  // Get order by ID for admin (Admin only) - GET /api/admin/orders/{id}
+  async getOrderByIdAdmin(orderId) {
+    const response = await api.get(`/admin/orders/${orderId}`);
+    return response.data;
+  },
+
+  // Update order status (Admin only) - PUT /api/admin/orders/{id}/status
+  async updateOrderStatusAdmin(orderId, status) {
+    const response = await api.put(`/admin/orders/${orderId}/status`, { status });
+    return response.data;
   },
 
   // Assign delivery agent to order (Admin only) - PUT /api/admin/orders/{id}/assign
@@ -55,6 +67,18 @@ const orderService = {
   async getOrderStats() {
     const response = await api.get('/admin/orders/stats');
     return response.data.data || {};
+  },
+
+  // Get orders by status (Admin only) - GET /api/admin/orders?status={status}
+  async getOrdersByStatus(status) {
+    const response = await api.get('/admin/orders', { params: { status } });
+    return response.data.data || [];
+  },
+
+  // Get order timeline (Admin only) - GET /api/admin/orders/{id}/timeline
+  async getOrderTimeline(orderId) {
+    const response = await api.get(`/admin/orders/${orderId}/timeline`);
+    return response.data.data || [];
   },
 
   // Delivery Agent methods

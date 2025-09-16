@@ -42,6 +42,31 @@ const App = () => {
                 {/* Specific role routes (alternative access paths) */}
                 <Route path="/admin" element={<AdminHome />} />
                 <Route path="/admin/delivery-management" element={<AdminDeliveryManagement />} />
+                <Route path="/admin/users" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/users.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/admin/products" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/products.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/admin/orders" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/orders.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/admin/analytics" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/analytics.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/admin/settings" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/settings.jsx')))}
+                  </React.Suspense>
+                } />
                 <Route path="/farmer" element={<FarmerHome />} />
                 <Route path="/farmer/farm-details" element={<FarmDetails />} />
                 <Route path="/farmer/products" element={<FarmerProducts />} />

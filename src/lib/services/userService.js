@@ -35,9 +35,57 @@ export const userService = {
   },
 
   // Get all users (Admin only) - GET /api/admin/users
-  getAllUsers: async () => {
-    const response = await api.get('/admin/users');
+  getAllUsers: async (filters = {}) => {
+    const response = await api.get('/admin/users', { params: filters });
+    return response.data;
+  },
+
+  // Get user by ID (Admin only) - GET /api/admin/users/{id}
+  getUserById: async (userId) => {
+    const response = await api.get(`/admin/users/${userId}`);
+    return response.data;
+  },
+
+  // Create new user (Admin only) - POST /api/admin/users
+  createUser: async (userData) => {
+    const response = await api.post('/admin/users', userData);
+    return response.data;
+  },
+
+  // Update user (Admin only) - PUT /api/admin/users/{id}
+  updateUser: async (userId, userData) => {
+    const response = await api.put(`/admin/users/${userId}`, userData);
+    return response.data;
+  },
+
+  // Activate user (Admin only) - PUT /api/admin/users/{id}/activate
+  activateUser: async (userId) => {
+    const response = await api.put(`/admin/users/${userId}/activate`);
+    return response.data;
+  },
+
+  // Deactivate user (Admin only) - PUT /api/admin/users/{id}/deactivate
+  deactivateUser: async (userId) => {
+    const response = await api.put(`/admin/users/${userId}/deactivate`);
+    return response.data;
+  },
+
+  // Delete user (Admin only) - DELETE /api/admin/users/{id}
+  deleteUser: async (userId) => {
+    const response = await api.delete(`/admin/users/${userId}`);
+    return response.data;
+  },
+
+  // Get users by role (Admin only) - GET /api/admin/users?role={role}
+  getUsersByRole: async (role) => {
+    const response = await api.get('/admin/users', { params: { role } });
     return response.data.data || [];
+  },
+
+  // Get user statistics (Admin only) - GET /api/admin/users/stats
+  getUserStats: async () => {
+    const response = await api.get('/admin/users/stats');
+    return response.data;
   },
 };
 

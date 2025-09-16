@@ -130,9 +130,147 @@ class ProductService {
    */
   async searchProductsAdvanced(filters) {
     const cleanFilters = Object.fromEntries(
-      Object.entries(filters).filter(([_, value]) => value !== undefined && value !== null && value !== '')
+      Object.entries(filters).filter(([, value]) => value !== undefined && value !== null && value !== '')
     );
     return this.getProducts(cleanFilters);
+  }
+
+  // Admin-specific methods
+  /**
+   * Get all products for admin (Admin only) - GET /api/admin/products
+   * @param {Object} filters - Query parameters for filtering
+   * @returns {Promise} API response with products data
+   */
+  async getAllProductsAdmin(filters = {}) {
+    try {
+      const response = await api.get('/admin/products', { params: filters });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching admin products:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Create new product (Admin only) - POST /api/admin/products
+   * @param {Object} productData - Product data
+   * @returns {Promise} API response with created product
+   */
+  async createProduct(productData) {
+    try {
+      const response = await api.post('/admin/products', productData);
+      return response.data;
+    } catch (error) {
+      console.error('Error creating product:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Update product (Admin only) - PUT /api/admin/products/{id}
+   * @param {number} productId - Product ID
+   * @param {Object} productData - Updated product data
+   * @returns {Promise} API response with updated product
+   */
+  async updateProduct(productId, productData) {
+    try {
+      const response = await api.put(`/admin/products/${productId}`, productData);
+      return response.data;
+    } catch (error) {
+      console.error('Error updating product:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Delete product (Admin only) - DELETE /api/admin/products/{id}
+   * @param {number} productId - Product ID
+   * @returns {Promise} API response
+   */
+  async deleteProduct(productId) {
+    try {
+      const response = await api.delete(`/admin/products/${productId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Approve product (Admin only) - PUT /api/admin/products/{id}/approve
+   * @param {number} productId - Product ID
+   * @returns {Promise} API response
+   */
+  async approveProduct(productId) {
+    try {
+      const response = await api.put(`/admin/products/${productId}/approve`);
+      return response.data;
+    } catch (error) {
+      console.error('Error approving product:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Reject product (Admin only) - PUT /api/admin/products/{id}/reject
+   * @param {number} productId - Product ID
+   * @param {string} reason - Rejection reason
+   * @returns {Promise} API response
+   */
+  async rejectProduct(productId, reason) {
+    try {
+      const response = await api.put(`/admin/products/${productId}/reject`, { reason });
+      return response.data;
+    } catch (error) {
+      console.error('Error rejecting product:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Update product stock (Admin only) - PUT /api/admin/products/{id}/stock
+   * @param {number} productId - Product ID
+   * @param {number} quantity - New stock quantity
+   * @returns {Promise} API response
+   */
+  async updateStock(productId, quantity) {
+    try {
+      const response = await api.put(`/admin/products/${productId}/stock`, { quantity });
+      return response.data;
+    } catch (error) {
+      console.error('Error updating stock:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Get product statistics (Admin only) - GET /api/admin/products/stats
+   * @returns {Promise} API response with product statistics
+   */
+  async getProductStats() {
+    try {
+      const response = await api.get('/admin/products/stats');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching product stats:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * Get products by category for admin (Admin only) - GET /api/admin/products?category={category}
+   * @param {string} category - Category name
+   * @returns {Promise} API response with filtered products
+   */
+  async getProductsByCategoryAdmin(category) {
+    try {
+      const response = await api.get('/admin/products', { params: { category } });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching products by category:', error);
+      throw this.handleError(error);
+    }
   }
 
   /**

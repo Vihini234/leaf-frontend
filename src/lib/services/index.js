@@ -8,6 +8,8 @@ export { default as deliveryAgentService } from './deliveryAgentService';
 export { default as adminService } from './adminService';
 export { default as productService } from './productService';
 export { reviewService } from './reviewService';
+export { default as analyticsService } from './analyticsService';
+export { default as settingsService } from './settingsService';
 
 // Re-export the main API instance
 export { default as api } from '../api';
