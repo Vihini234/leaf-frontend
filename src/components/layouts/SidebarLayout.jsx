@@ -74,7 +74,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
     ],
     'delivery-agent': [
       { icon: Home, label: t('dashboard'), href: '/' },
-      { icon: Truck, label: 'Deliveries', href: '/delivery-agent/deliveries', disabled: true },
+      { icon: Truck, label: 'Deliveries', href: '/delivery-agent/deliveries', disabled: false },
       { icon: MapPin, label: 'Routes', href: '/delivery-agent/routes', disabled: true },
       { icon: UserCheck, label: t('profile'), href: '/profile' },
     ],

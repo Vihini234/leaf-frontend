@@ -51,6 +51,11 @@ const App = () => {
                   </React.Suspense>
                 } />
                 <Route path="/delivery-agent" element={<DeliveryAgentHome />} />
+                <Route path="/delivery-agent/deliveries" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/delivery-agent/deliveries.jsx')))}
+                  </React.Suspense>
+                } />
                 <Route path="/customer" element={<CustomerHome />} />
 
                 {/* Other protected routes */}
