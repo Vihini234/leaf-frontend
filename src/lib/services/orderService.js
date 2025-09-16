@@ -56,6 +56,15 @@ const orderService = {
     const response = await api.get('/admin/orders/stats');
     return response.data.data || {};
   },
+
+  // Delivery Agent methods
+  // Get orders assigned to delivery agent - GET /api/delivery-agent/orders
+  async getDeliveryAgentOrders(deliveryAgentId) {
+    const response = await api.get(`/delivery-agent/orders`, {
+      params: { delivery_agent_id: deliveryAgentId }
+    });
+    return response.data;
+  },
 };
 
 export default orderService;

@@ -40,12 +40,12 @@ export default function DeliveryManagement() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [assigningOrder, setAssigningOrder] = useState(null);
   const [selectedAgent, setSelectedAgent] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState({});
   const [viewingOrder, setViewingOrder] = useState(null);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
   const [selectedOrderForAssign, setSelectedOrderForAssign] = useState(null);
+  const [isReassignment, setIsReassignment] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -83,16 +83,67 @@ export default function DeliveryManagement() {
       await loadData(); // Refresh data
     } catch (error) {
       console.error('Failed to assign delivery agent:', error);
-      alert('Failed to assign delivery agent. Please try again.');
+      
+      // Handle specific error messages
+      let errorMessage = 'Failed to assign delivery agent. Please try again.';
+      
+      if (error.response?.data?.message) {
+        const serverMessage = error.response.data.message;
+        if (serverMessage.includes('ready for pickup')) {
+          errorMessage = 'This order must be marked as "Ready for Pickup" by the farmer before assigning a delivery agent.';
+        } else if (serverMessage.includes('not found')) {
+          errorMessage = 'Order not found. Please refresh and try again.';
+        } else {
+          errorMessage = serverMessage;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      alert(errorMessage);
     } finally {
       setUpdatingStatus(prev => ({ ...prev, [orderId]: false }));
     }
   };
 
-  const openAssignDialog = (order) => {
+  const handleReassignDeliveryAgent = async (orderId) => {
+    if (!selectedAgent) return;
+    
+    try {
+      setUpdatingStatus(prev => ({ ...prev, [orderId]: true }));
+      await orderService.transferDeliveryAgent(orderId, selectedAgent);
+      setShowAssignDialog(false);
+      setSelectedAgent('');
+      setSelectedOrderForAssign(null);
+      await loadData(); // Refresh data
+    } catch (error) {
+      console.error('Failed to reassign delivery agent:', error);
+      
+      // Handle specific error messages for reassignment
+      let errorMessage = 'Failed to reassign delivery agent. Please try again.';
+      
+      if (error.response?.data?.message) {
+        const serverMessage = error.response.data.message;
+        if (serverMessage.includes('not found')) {
+          errorMessage = 'Order not found. Please refresh and try again.';
+        } else {
+          errorMessage = serverMessage;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      alert(errorMessage);
+    } finally {
+      setUpdatingStatus(prev => ({ ...prev, [orderId]: false }));
+    }
+  };
+
+  const openAssignDialog = (order, isReassign = false) => {
     setSelectedOrderForAssign(order);
     setShowAssignDialog(true);
     setSelectedAgent('');
+    setIsReassignment(isReassign);
   };
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
@@ -429,15 +480,21 @@ export default function DeliveryManagement() {
                   )}
 
                   {order.status === 'pending' && (
-                    <Button 
-                      onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
-                      variant="destructive"
-                      size="sm"
-                      disabled={updatingStatus[order.id]}
-                    >
-                      <XCircle className="h-4 w-4 mr-2" />
-                      {updatingStatus[order.id] ? 'Cancelling...' : 'Cancel Order'}
-                    </Button>
+                    <>
+                      <div className="flex items-center gap-2 text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded border border-amber-200">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>Waiting for farmer to mark ready for pickup</span>
+                      </div>
+                      <Button 
+                        onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
+                        variant="destructive"
+                        size="sm"
+                        disabled={updatingStatus[order.id]}
+                      >
+                        <XCircle className="h-4 w-4 mr-2" />
+                        {updatingStatus[order.id] ? 'Cancelling...' : 'Cancel Order'}
+                      </Button>
+                    </>
                   )}
 
                   {['assigned', 'picked_up', 'in_transit'].includes(order.status) && (
@@ -454,7 +511,7 @@ export default function DeliveryManagement() {
                       </Button>
                       
                       <Button 
-                        onClick={() => openAssignDialog(order)}
+                        onClick={() => openAssignDialog(order, true)}
                         variant="outline"
                         size="sm"
                       >
@@ -483,7 +540,7 @@ export default function DeliveryManagement() {
       <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Assign Delivery Agent</DialogTitle>
+            <DialogTitle>{isReassignment ? 'Reassign Delivery Agent' : 'Assign Delivery Agent'}</DialogTitle>
           </DialogHeader>
           
           {selectedOrderForAssign && (
@@ -500,6 +557,16 @@ export default function DeliveryManagement() {
                     <span className="font-medium">{selectedOrderForAssign.customer_name}</span>
                   </div>
                   <div className="flex justify-between">
+                    <span className="text-gray-600">Status:</span>
+                    <div>{getStatusBadge(selectedOrderForAssign.status)}</div>
+                  </div>
+                  {selectedOrderForAssign.delivery_agent_name && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Current Agent:</span>
+                      <span className="font-medium">{selectedOrderForAssign.delivery_agent_name}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
                     <span className="text-gray-600">District:</span>
                     <span className="font-medium">{selectedOrderForAssign.delivery_district}</span>
                   </div>
@@ -508,6 +575,18 @@ export default function DeliveryManagement() {
                     <span className="font-medium">{formatPrice(selectedOrderForAssign.total_amount)}</span>
                   </div>
                 </div>
+                
+                {!isReassignment && selectedOrderForAssign.status !== 'ready_for_pickup' && (
+                  <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                    <div className="flex items-center gap-2 text-amber-700">
+                      <AlertCircle className="h-4 w-4" />
+                      <span className="text-sm font-medium">Assignment Not Available</span>
+                    </div>
+                    <p className="text-sm text-amber-600 mt-1">
+                      This order must be marked as "Ready for Pickup" by the farmer before assigning a delivery agent.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -539,19 +618,27 @@ export default function DeliveryManagement() {
 
               <div className="flex gap-2 pt-4">
                 <Button 
-                  onClick={() => handleAssignDeliveryAgent(selectedOrderForAssign.id)}
-                  disabled={!selectedAgent || updatingStatus[selectedOrderForAssign.id]}
+                  onClick={() => isReassignment ? 
+                    handleReassignDeliveryAgent(selectedOrderForAssign.id) : 
+                    handleAssignDeliveryAgent(selectedOrderForAssign.id)
+                  }
+                  disabled={
+                    !selectedAgent || 
+                    updatingStatus[selectedOrderForAssign.id] || 
+                    (!isReassignment && selectedOrderForAssign.status !== 'ready_for_pickup')
+                  }
                   className="flex-1"
                 >
                   {updatingStatus[selectedOrderForAssign.id] ? (
                     <>
                       <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      Assigning...
+                      {isReassignment ? 'Reassigning...' : 'Assigning...'}
                     </>
                   ) : (
                     <>
                       <UserPlus className="h-4 w-4 mr-2" />
-                      Assign Agent
+                      {isReassignment ? 'Reassign Agent' : 
+                       (!isReassignment && selectedOrderForAssign.status !== 'ready_for_pickup') ? 'Cannot Assign' : 'Assign Agent'}
                     </>
                   )}
                 </Button>
