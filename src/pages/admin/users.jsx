@@ -48,6 +48,7 @@ import {
   Calendar,
   User,
   UserPlus,
+  Pause,
   Shield,
   Truck,
   Tractor
@@ -79,110 +80,186 @@ const ROLE_ICONS = {
 };
 
 const STATUS_COLORS = {
-  'active': 'bg-green-100 text-green-800',
-  'inactive': 'bg-gray-100 text-gray-800',
-  'suspended': 'bg-red-100 text-red-800'
+  'active': 'bg-green-100 text-green-800 border-green-300',
+  'inactive': 'bg-gray-100 text-gray-800 border-gray-300',
+  'banned': 'bg-red-100 text-red-800 border-red-300'
 };
 
-function UserCard({ user, onEdit, onDelete, onToggleStatus, onViewDetails }) {
+function UserCard({ user, onEdit, onDelete, onToggleStatus, onSuspendUser, onViewDetails }) {
   const RoleIcon = ROLE_ICONS[user.role] || User;
+  const isBanned = user.status === 'banned';
+  const isInactive = user.status === 'inactive';
   
   return (
-    <Card className="group w-full hover:shadow-lg hover:border-primary/20 transition-all duration-200">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          {/* Left side: Role icon and user info */}
-          <div className="flex items-start gap-3 flex-1 min-w-0">
-            {/* Role icon with background */}
-            <div className="flex-shrink-0 p-2 rounded-lg bg-muted/50 group-hover:bg-primary/10 transition-colors">
-              <RoleIcon className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
-            </div>
-            
-            {/* User information */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-semibold text-sm truncate">{user.name}</h3>
-                {user.status === 'active' && (
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse flex-shrink-0" title="Active"></div>
-                )}
-                {user.status !== 'active' && (
-                  <Badge className={`${STATUS_COLORS[user.status]} text-xs shrink-0`} variant="outline">
-                    {user.status}
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground truncate mb-0.5">{user.email}</p>
-              {user.phone && (
-                <p className="text-xs text-muted-foreground truncate">{user.phone}</p>
+    <Card className={`group w-full hover:shadow-lg transition-all duration-200 flex flex-col ${
+      isBanned 
+        ? 'border-red-200 bg-red-50 hover:border-red-300' 
+        : isInactive
+        ? 'border-gray-200 bg-gray-50 hover:border-gray-300'
+        : 'hover:border-primary/20'
+    }`}>
+      <CardContent className="p-3 sm:p-4 flex-1">
+        <div className="flex items-start gap-2 sm:gap-3">
+          {/* Role icon with background */}
+          <div className={`flex-shrink-0 p-1.5 sm:p-2 rounded-lg transition-colors ${
+            isBanned 
+              ? 'bg-red-100 group-hover:bg-red-200' 
+              : isInactive
+              ? 'bg-gray-100 group-hover:bg-gray-200'
+              : 'bg-muted/50 group-hover:bg-primary/10'
+          }`}>
+            <RoleIcon className={`h-5 w-5 sm:h-6 sm:w-6 transition-colors ${
+              isBanned
+                ? 'text-red-600 group-hover:text-red-700'
+                : isInactive
+                ? 'text-gray-600 group-hover:text-gray-700'
+                : 'text-muted-foreground group-hover:text-primary'
+            }`} />
+          </div>
+          
+          {/* User information */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-2 mb-1">
+              <h3 className={`font-semibold text-xs sm:text-sm truncate ${
+                isBanned ? 'text-red-800' : isInactive ? 'text-gray-700' : ''
+              }`}>{user.name}</h3>
+              {user.status === 'active' && (
+                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-green-500 rounded-full animate-pulse flex-shrink-0" title="Active"></div>
+              )}
+              {user.status === 'banned' && (
+                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-red-500 rounded-full flex-shrink-0" title="Banned"></div>
+              )}
+              {user.status === 'inactive' && (
+                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-gray-500 rounded-full flex-shrink-0" title="Inactive"></div>
               )}
             </div>
-          </div>
-
-          {/* Right side: Action buttons */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => onViewDetails(user)} 
-              className="h-8 w-8 p-0 hover:bg-muted"
-              title="View Details"
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-            
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => onEdit(user)} 
-              className="h-8 w-8 p-0 hover:bg-muted"
-              title="Edit User"
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-            
-            <Button 
-              variant="ghost" 
-              size="sm"
-              onClick={() => onToggleStatus(user)}
-              className={`h-8 w-8 p-0 hover:bg-muted ${
-                user.status === 'active' 
-                  ? 'text-orange-600 hover:text-orange-700' 
-                  : 'text-green-600 hover:text-green-700'
-              }`}
-              title={user.status === 'active' ? 'Suspend User' : 'Activate User'}
-            >
-              {user.status === 'active' ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-            </Button>
-            
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50" 
-                  title="Delete User"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete User</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Are you sure you want to delete {user.name}? This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => onDelete(user.id)}>
-                    Delete
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <p className={`text-xs truncate mb-0.5 ${
+              isBanned ? 'text-red-700' : isInactive ? 'text-gray-600' : 'text-muted-foreground'
+            }`}>{user.email}</p>
+            {user.phone && (
+              <p className={`text-xs truncate hidden sm:block ${
+                isBanned ? 'text-red-600' : isInactive ? 'text-gray-600' : 'text-muted-foreground'
+              }`}>{user.phone}</p>
+            )}
           </div>
         </div>
       </CardContent>
+
+      {/* Action buttons - Attached to bottom with no padding */}
+      <div className={`flex items-center justify-center gap-0.5 sm:gap-1 p-2 border-t ${
+        isBanned
+          ? 'bg-red-100 border-red-200'
+          : isInactive
+          ? 'bg-gray-100 border-gray-200'
+          : 'bg-muted/20 border-border/50'
+      }`}>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => onViewDetails(user)} 
+          className="h-6 w-6 sm:h-8 sm:w-8 p-0 hover:bg-background"
+          title="View Details"
+        >
+          <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
+        </Button>
+        
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => onEdit(user)} 
+          className="h-6 w-6 sm:h-8 sm:w-8 p-0 hover:bg-background"
+          title="Edit User"
+        >
+          <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+        </Button>
+        
+        {/* Active/Inactive Toggle - Only show if not banned */}
+        {user.status !== 'banned' && (
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={() => onToggleStatus(user)}
+            className={`h-6 w-6 sm:h-8 sm:w-8 p-0 hover:bg-background ${
+              user.status === 'active' 
+                ? 'text-orange-600 hover:text-orange-700' 
+                : 'text-green-600 hover:text-green-700'
+            }`}
+            title={user.status === 'active' ? 'Deactivate User' : 'Activate User'}
+          >
+            {user.status === 'active' 
+              ? <Pause className="h-3 w-3 sm:h-4 sm:w-4" /> 
+              : <UserCheck className="h-3 w-3 sm:h-4 sm:w-4" />
+            }
+          </Button>
+        )}
+        
+        {/* Suspend/Unsuspend Button */}
+        {user.status === 'banned' ? (
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={() => onSuspendUser(user)}
+            className="h-6 w-6 sm:h-8 sm:w-8 p-0 hover:bg-background text-green-600 hover:text-green-700"
+            title="Unsuspend User"
+          >
+            <UserCheck className="h-3 w-3 sm:h-4 sm:w-4" />
+          </Button>
+        ) : (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                className="h-6 w-6 sm:h-8 sm:w-8 p-0 hover:bg-background text-red-600 hover:text-red-700"
+                title="Suspend User"
+              >
+                <UserX className="h-3 w-3 sm:h-4 sm:w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Suspend User</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to suspend {user.name}? This will prevent them from accessing the system.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => onSuspendUser(user)} className="bg-red-600 hover:bg-red-700">
+                  Suspend User
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+        
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-6 w-6 sm:h-8 sm:w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50" 
+              title="Delete User"
+            >
+              <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete User</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete {user.name}? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => onDelete(user.id)}>
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </Card>
   );
 }
@@ -400,9 +477,21 @@ export default function AdminUsers() {
 
   const handleToggleStatus = async (user) => {
     try {
-      const newStatus = user.status === 'active' ? 'suspended' : 'active';
+      // Toggle between active and inactive only
+      const newStatus = user.status === 'active' ? 'inactive' : 'active';
       await userService.updateUser(user.id, { status: newStatus });
-      toast.success(`User ${newStatus} successfully`);
+      toast.success(`User ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully`);
+      await loadUsers(currentPage);
+    } catch {
+      toast.error('Failed to update user status');
+    }
+  };
+
+  const handleSuspendUser = async (user) => {
+    try {
+      const newStatus = user.status === 'banned' ? 'active' : 'banned';
+      await userService.updateUser(user.id, { status: newStatus });
+      toast.success(`User ${newStatus === 'banned' ? 'suspended' : 'unsuspended'} successfully`);
       await loadUsers(currentPage);
     } catch {
       toast.error('Failed to update user status');
@@ -556,7 +645,7 @@ export default function AdminUsers() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
                   {filteredUsers.map((user) => (
                     <UserCard
                       key={user.id}
@@ -564,6 +653,7 @@ export default function AdminUsers() {
                       onEdit={handleEditUser}
                       onDelete={handleDeleteUser}
                       onToggleStatus={handleToggleStatus}
+                      onSuspendUser={handleSuspendUser}
                       onViewDetails={handleViewDetails}
                     />
                   ))}
