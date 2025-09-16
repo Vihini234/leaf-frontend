@@ -10,12 +10,13 @@ import { Input } from '@/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { LangSelector } from '@/components/lang-selector';
 import { DarkModeSwitcher } from '@/components/dark-mode-switcher';
+import { TopNavAccessibilityControls } from '@/components/topnav-accessibility-controls';
 import { CartIcon } from '@/components/cart/CartIcon';
 import { useAuth } from '@/lib/hooks/useAuth';
 import productService from '@/lib/services/productService';
 import { useTranslation } from 'react-i18next';
 import Logo from '@/assets/logo.png';
-import { Menu, Search, LogOut, User, ArrowRight, ChevronRight, Home } from 'lucide-react';
+import { Menu, Search, LogOut, User, ArrowRight, ChevronRight, Home, Settings } from 'lucide-react';
 // CategoryPopoverMenu: fetches categories and renders popover with submenus if needed
 function CategoryPopoverMenu({ navigate, t }) {
   // Map category names (lowercase) to imported images
@@ -392,6 +393,7 @@ export default function TopNavLayout({ children, className }) {
               <div className="flex items-center gap-1">
                 <LangSelector />
                 <DarkModeSwitcher />
+                <TopNavAccessibilityControls />
               </div>
 
               {/* Mobile Menu */}
@@ -461,6 +463,11 @@ export default function TopNavLayout({ children, className }) {
                   </Button>
                 </>
               )}
+              
+              {/* Accessibility Controls for Mobile */}
+              <div className="border-t pt-2 mt-2">
+                <TopNavAccessibilityControls isMobile={true} />
+              </div>
             </div>
           )}
         </div>

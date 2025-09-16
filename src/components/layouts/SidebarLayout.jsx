@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { LangSelector } from '@/components/lang-selector';
 import { DarkModeSwitcher } from '@/components/dark-mode-switcher';
+import { SidebarAccessibilityControls } from '@/components/sidebar-accessibility-controls';
 import { useAuth } from '@/lib/hooks/useAuth';
 import Logo from '@/assets/logo.png';
 import {
@@ -222,7 +223,10 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
 
           {/* Bottom controls */}
           <div className="border-t border-gray-200 dark:border-gray-700 p-4 space-y-2 flex-shrink-0">
-            <div className="flex items-center justify-between mb-2">
+            {/* Accessibility Controls */}
+            <SidebarAccessibilityControls />
+            
+            <div className="flex items-center justify-between mt-3">
               <LangSelector />
               <DarkModeSwitcher />
             </div>
