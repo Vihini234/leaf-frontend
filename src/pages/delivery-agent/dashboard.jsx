@@ -1,35 +1,63 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 import orderService from '@/lib/services/orderService';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import SidebarLayout from '@/components/layouts/SidebarLayout';
 import { 
   Truck, 
-  MapPin, 
-  Clock, 
   CheckCircle, 
   Package, 
   AlertTriangle,
-  Phone,
   Navigation,
-  RefreshCw
+  RefreshCw,
+  ArrowRight,
+  Clock,
+  TrendingUp
 } from 'lucide-react';
+
+const StatCard = ({ title, value, subtitle, icon: Icon, color, bgColor }) => (
+  <Card className="p-6">
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{title}</p>
+        <p className={`text-3xl font-bold ${color}`}>{value}</p>
+        <p className="text-sm text-gray-500">{subtitle}</p>
+      </div>
+      <Icon className={`h-8 w-8 ${bgColor}`} />
+    </div>
+  </Card>
+);
+
+const getStatusBadgeClass = (status) => {
+  switch (status) {
+    case 'delivered':
+      return 'bg-green-100 text-green-800';
+    case 'out_for_delivery':
+      return 'bg-purple-100 text-purple-800';
+    case 'picked_up':
+      return 'bg-orange-100 text-orange-800';
+    default:
+      return 'bg-blue-100 text-blue-800';
+  }
+};
 
 export default function DeliveryAgentDashboard() {
   const { user } = useAuth();
-  const [orders, setOrders] = useState([]);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [updatingStatus, setUpdatingStatus] = useState(null);
   const [stats, setStats] = useState({
-    assigned: 0,
-    pickedUp: 0,
-    inTransit: 0,
-    delivered: 0
+    ready_for_pickup: 0,
+    picked_up: 0,
+    out_for_delivery: 0,
+    delivered: 0,
+    total: 0
   });
+  const [recentOrders, setRecentOrders] = useState([]);
 
-  const fetchOrders = useCallback(async () => {
+  const fetchDashboardData = useCallback(async () => {
     if (!user?.id) return;
     
     setLoading(true);
@@ -38,79 +66,47 @@ export default function DeliveryAgentDashboard() {
       // Get orders assigned to this delivery agent
       const response = await orderService.getDeliveryAgentOrders(user.id);
       const ordersData = response.data || [];
-      setOrders(ordersData);
       
       // Calculate stats
       const newStats = {
-        assigned: ordersData.filter(o => o.status === 'assigned').length,
-        pickedUp: ordersData.filter(o => o.status === 'picked_up').length,
-        inTransit: ordersData.filter(o => o.status === 'in_transit').length,
-        delivered: ordersData.filter(o => o.status === 'delivered').length
+        ready_for_pickup: ordersData.filter(o => o.status === 'ready_for_pickup').length,
+        picked_up: ordersData.filter(o => o.status === 'picked_up').length,
+        out_for_delivery: ordersData.filter(o => o.status === 'out_for_delivery').length,
+        delivered: ordersData.filter(o => o.status === 'delivered').length,
+        total: ordersData.length
       };
       setStats(newStats);
       
+      // Get recent orders (last 5)
+      const recent = ordersData
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, 5);
+      setRecentOrders(recent);
+      
     } catch (err) {
-      console.error('Error fetching delivery orders:', err);
-      setError(err.message || 'Failed to load delivery orders');
+      console.error('Error fetching dashboard data:', err);
+      setError(err.message || 'Failed to load dashboard data');
     } finally {
       setLoading(false);
     }
   }, [user?.id]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
-
-  const updateOrderStatus = async (orderId, newStatus) => {
-    setUpdatingStatus(orderId);
-    try {
-      await orderService.updateOrderStatus(orderId, {
-        status: newStatus,
-        updated_by: user.id
-      });
-      
-      // Refresh orders after update
-      await fetchOrders();
-      
-    } catch (err) {
-      console.error('Error updating order status:', err);
-      setError(err.message || 'Failed to update order status');
-    } finally {
-      setUpdatingStatus(null);
-    }
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'assigned': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
-      case 'picked_up': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200';
-      case 'in_transit': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
-      case 'delivered': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
-    }
-  };
-
-  const getNextAction = (status) => {
-    switch (status) {
-      case 'assigned': return { text: 'Pick Up', nextStatus: 'picked_up', icon: Package };
-      case 'picked_up': return { text: 'Start Transit', nextStatus: 'in_transit', icon: Truck };
-      case 'in_transit': return { text: 'Mark Delivered', nextStatus: 'delivered', icon: CheckCircle };
-      default: return null;
-    }
-  };
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   if (loading) {
     return (
-      <SidebarLayout role="delivery-agent" title="Delivery Dashboard">
+      <SidebarLayout role="delivery-agent" title="Dashboard" subtitle="Your delivery overview">
         <div className="space-y-6 animate-pulse">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1,2,3,4].map(i => (
-              <div key={i} className="h-24 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
+              <div key={i} className="h-32 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
             ))}
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {[1,2].map(i => (
-              <div key={i} className="h-96 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
+              <div key={i} className="h-80 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
             ))}
           </div>
         </div>
@@ -120,12 +116,12 @@ export default function DeliveryAgentDashboard() {
 
   if (error) {
     return (
-      <SidebarLayout role="delivery-agent" title="Delivery Dashboard">
+      <SidebarLayout role="delivery-agent" title="Dashboard" subtitle="Your delivery overview">
         <div className="flex flex-col items-center justify-center min-h-96 text-center">
           <AlertTriangle className="h-12 w-12 text-red-500 mb-4" />
-          <p className="text-lg font-medium text-gray-900 dark:text-white mb-2">Error Loading Deliveries</p>
+          <p className="text-lg font-medium text-gray-900 dark:text-white mb-2">Error Loading Dashboard</p>
           <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
-          <Button onClick={fetchOrders} className="inline-flex items-center gap-2">
+          <Button onClick={fetchDashboardData} className="inline-flex items-center gap-2">
             <RefreshCw className="h-4 w-4" />
             Retry
           </Button>
@@ -137,195 +133,144 @@ export default function DeliveryAgentDashboard() {
   return (
     <SidebarLayout 
       role="delivery-agent" 
-      title="Delivery Dashboard"
-      subtitle="Manage your delivery assignments and routes"
+      title="Dashboard"
+      subtitle="Your delivery overview and statistics"
     >
       <div className="space-y-6">
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Assigned</p>
-                <p className="text-3xl font-bold text-blue-600">{stats.assigned}</p>
-                <p className="text-sm text-gray-500">Ready for pickup</p>
-              </div>
-              <Package className="h-8 w-8 text-blue-400" />
-            </div>
-          </Card>
+          <StatCard
+            title="Ready for Pickup"
+            value={stats.ready_for_pickup}
+            subtitle="Orders to collect"
+            icon={Package}
+            color="text-blue-600"
+            bgColor="text-blue-400"
+          />
           
-          <Card className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Picked Up</p>
-                <p className="text-3xl font-bold text-orange-600">{stats.pickedUp}</p>
-                <p className="text-sm text-gray-500">Ready to deliver</p>
-              </div>
-              <Truck className="h-8 w-8 text-orange-400" />
-            </div>
-          </Card>
+          <StatCard
+            title="Picked Up"
+            value={stats.picked_up}
+            subtitle="Ready to deliver"
+            icon={Truck}
+            color="text-orange-600"
+            bgColor="text-orange-400"
+          />
           
-          <Card className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">In Transit</p>
-                <p className="text-3xl font-bold text-purple-600">{stats.inTransit}</p>
-                <p className="text-sm text-gray-500">On the way</p>
-              </div>
-              <Navigation className="h-8 w-8 text-purple-400" />
-            </div>
-          </Card>
+          <StatCard
+            title="Out for Delivery"
+            value={stats.out_for_delivery}
+            subtitle="On the way"
+            icon={Navigation}
+            color="text-purple-600"
+            bgColor="text-purple-400"
+          />
           
-          <Card className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Delivered</p>
-                <p className="text-3xl font-bold text-green-600">{stats.delivered}</p>
-                <p className="text-sm text-gray-500">Completed today</p>
-              </div>
-              <CheckCircle className="h-8 w-8 text-green-400" />
-            </div>
-          </Card>
+          <StatCard
+            title="Delivered Today"
+            value={stats.delivered}
+            subtitle="Completed orders"
+            icon={CheckCircle}
+            color="text-green-600"
+            bgColor="text-green-400"
+          />
         </div>
 
-        {/* Active Deliveries */}
+        {/* Quick Actions & Overview */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Assigned Orders */}
+          {/* Quick Actions */}
           <Card className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-semibold">Assigned Orders</h2>
-              <Button onClick={fetchOrders} variant="outline" size="sm">
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh
-              </Button>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold">Quick Actions</h2>
+              <TrendingUp className="h-5 w-5 text-muted-foreground" />
             </div>
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {orders.filter(order => order.status === 'assigned').map(order => (
-                <OrderCard 
-                  key={order.id} 
-                  order={order} 
-                  onUpdateStatus={updateOrderStatus}
-                  updating={updatingStatus === order.id}
-                  getStatusColor={getStatusColor}
-                  getNextAction={getNextAction}
-                />
-              ))}
-              {orders.filter(order => order.status === 'assigned').length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>No assigned orders</p>
+            
+            <div className="space-y-4">
+              <Button 
+                className="w-full justify-between" 
+                onClick={() => navigate('/delivery-agent/deliveries')}
+              >
+                <div className="flex items-center">
+                  <Package className="h-4 w-4 mr-2" />
+                  View All Deliveries
                 </div>
-              )}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              
+              <Button 
+                variant="outline" 
+                className="w-full justify-between"
+                onClick={fetchDashboardData}
+              >
+                <div className="flex items-center">
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Refresh Data
+                </div>
+              </Button>
+              
+              <div className="grid grid-cols-2 gap-2">
+                <div className="text-center p-3 bg-muted rounded-lg">
+                  <p className="text-2xl font-bold text-primary">{stats.total}</p>
+                  <p className="text-sm text-muted-foreground">Total Orders</p>
+                </div>
+                <div className="text-center p-3 bg-muted rounded-lg">
+                  <p className="text-2xl font-bold text-green-600">
+                    {stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0}%
+                  </p>
+                  <p className="text-sm text-muted-foreground">Completion Rate</p>
+                </div>
+              </div>
             </div>
           </Card>
 
-          {/* Active Deliveries */}
+          {/* Recent Orders Preview */}
           <Card className="p-6">
-            <h2 className="text-xl font-semibold mb-4">Active Deliveries</h2>
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {orders.filter(order => ['picked_up', 'in_transit'].includes(order.status)).map(order => (
-                <OrderCard 
-                  key={order.id} 
-                  order={order} 
-                  onUpdateStatus={updateOrderStatus}
-                  updating={updatingStatus === order.id}
-                  getStatusColor={getStatusColor}
-                  getNextAction={getNextAction}
-                />
-              ))}
-              {orders.filter(order => ['picked_up', 'in_transit'].includes(order.status)).length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  <Truck className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>No active deliveries</p>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold">Recent Orders</h2>
+              <Clock className="h-5 w-5 text-muted-foreground" />
+            </div>
+            
+            <div className="space-y-3">
+              {recentOrders.slice(0, 4).map(order => (
+                <div key={order.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-sm">Order #{order.id}</span>
+                      <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadgeClass(order.status)}`}>
+                        {order.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {order.delivery_address}
+                    </p>
+                  </div>
+                  <div className="text-right text-xs text-muted-foreground">
+                    LKR {parseFloat(order.total_amount).toFixed(2)}
+                  </div>
                 </div>
+              ))}
+              
+              {recentOrders.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Package className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">No recent orders</p>
+                </div>
+              )}
+              
+              {recentOrders.length > 0 && (
+                <Button 
+                  variant="ghost" 
+                  className="w-full mt-4"
+                  onClick={() => navigate('/delivery-agent/deliveries')}
+                >
+                  View All Deliveries
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
               )}
             </div>
           </Card>
         </div>
-
-        {/* Recent Deliveries */}
-        <Card className="p-6">
-          <h2 className="text-xl font-semibold mb-4">Recent Deliveries</h2>
-          <div className="space-y-3 max-h-64 overflow-y-auto">
-            {orders.filter(order => order.status === 'delivered').slice(0, 5).map(order => (
-              <div key={order.id} className="flex items-center justify-between p-3 border rounded-lg bg-gray-50 dark:bg-gray-800">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium">Order #{order.id}</span>
-                    <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(order.status)}`}>
-                      Delivered
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{order.delivery_address}</p>
-                  <p className="text-xs text-gray-500">Rs {order.total_amount}</p>
-                </div>
-                <div className="text-right text-sm text-gray-500">
-                  <CheckCircle className="h-5 w-5 text-green-500 mx-auto mb-1" />
-                  Completed
-                </div>
-              </div>
-            ))}
-            {orders.filter(order => order.status === 'delivered').length === 0 && (
-              <div className="text-center py-8 text-gray-500">
-                <CheckCircle className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                <p>No recent deliveries</p>
-              </div>
-            )}
-          </div>
-        </Card>
       </div>
     </SidebarLayout>
-  );
-}
-
-// Order Card Component
-function OrderCard({ order, onUpdateStatus, updating, getStatusColor, getNextAction }) {
-  const nextAction = getNextAction(order.status);
-  
-  return (
-    <div className="flex items-center justify-between p-4 border rounded-lg hover:shadow-md transition-shadow">
-      <div className="flex-1">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="font-medium">Order #{order.id}</span>
-          <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(order.status)}`}>
-            {order.status.replace('_', ' ').toUpperCase()}
-          </span>
-        </div>
-        <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
-          <div className="flex items-center gap-1">
-            <MapPin className="h-3 w-3" />
-            <span>{order.delivery_address}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            <span>{new Date(order.placed_at).toLocaleDateString()}</span>
-          </div>
-          <div className="font-medium text-green-600">Rs {order.total_amount}</div>
-        </div>
-      </div>
-      <div className="flex flex-col gap-2 ml-4">
-        {nextAction && (
-          <Button 
-            size="sm" 
-            onClick={() => onUpdateStatus(order.id, nextAction.nextStatus)}
-            disabled={updating}
-            className="min-w-24"
-          >
-            {updating ? (
-              <RefreshCw className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <nextAction.icon className="h-4 w-4 mr-1" />
-                {nextAction.text}
-              </>
-            )}
-          </Button>
-        )}
-        <Button variant="outline" size="sm" className="min-w-24">
-          <Phone className="h-4 w-4 mr-1" />
-          Call
-        </Button>
-      </div>
-    </div>
   );
 }
