@@ -58,21 +58,24 @@ const ROLE_COLORS = {
   'admin': 'bg-red-100 text-red-800 border-red-200',
   'farmer': 'bg-green-100 text-green-800 border-green-200',
   'customer': 'bg-blue-100 text-blue-800 border-blue-200',
-  'delivery-agent': 'bg-purple-100 text-purple-800 border-purple-200'
+  'delivery-agent': 'bg-purple-100 text-purple-800 border-purple-200',
+  'delivery_agent': 'bg-purple-100 text-purple-800 border-purple-200' // Backend uses underscore
 };
 
 const ROLE_LABELS = {
   'admin': 'Administrator',
   'farmer': 'Farmer',
   'customer': 'Customer',
-  'delivery-agent': 'Delivery Agent'
+  'delivery-agent': 'Delivery Agent',
+  'delivery_agent': 'Delivery Agent' // Backend uses underscore
 };
 
 const ROLE_ICONS = {
   'admin': Shield,
   'farmer': Tractor,
   'customer': User,
-  'delivery-agent': Truck
+  'delivery-agent': Truck,
+  'delivery_agent': Truck // Backend uses underscore
 };
 
 const STATUS_COLORS = {
@@ -85,81 +88,99 @@ function UserCard({ user, onEdit, onDelete, onToggleStatus, onViewDetails }) {
   const RoleIcon = ROLE_ICONS[user.role] || User;
   
   return (
-    <Card className="w-full h-full hover:shadow-md transition-shadow">
-      <CardContent className="p-4 h-full flex flex-col">
-        {/* Header with Icon and Status Indicator */}
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <RoleIcon className="h-8 w-8 text-muted-foreground flex-shrink-0" />
-            {user.status === 'active' && (
-              <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" title="Online/Active"></div>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            {/* Role Badge */}
-            <div className={`px-3 py-1 rounded-full text-xs font-medium border ${ROLE_COLORS[user.role]} flex items-center gap-1`}>
-              <RoleIcon className="h-3 w-3" />
-              {ROLE_LABELS[user.role]}
+    <Card className="group w-full hover:shadow-lg hover:border-primary/20 transition-all duration-200">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          {/* Left side: Role icon and user info */}
+          <div className="flex items-start gap-3 flex-1 min-w-0">
+            {/* Role icon with background */}
+            <div className="flex-shrink-0 p-2 rounded-lg bg-muted/50 group-hover:bg-primary/10 transition-colors">
+              <RoleIcon className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
             </div>
-            {/* Status Badge */}
-            {user.status !== 'active' && (
-              <Badge className={STATUS_COLORS[user.status]} variant="outline" size="sm">
-                {user.status}
-              </Badge>
-            )}
+            
+            {/* User information */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <h3 className="font-semibold text-sm truncate">{user.name}</h3>
+                {user.status === 'active' && (
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse flex-shrink-0" title="Active"></div>
+                )}
+                {user.status !== 'active' && (
+                  <Badge className={`${STATUS_COLORS[user.status]} text-xs shrink-0`} variant="outline">
+                    {user.status}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground truncate mb-0.5">{user.email}</p>
+              {user.phone && (
+                <p className="text-xs text-muted-foreground truncate">{user.phone}</p>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* User Info */}
-        <div className="flex-1 mb-4">
-          <h3 className="font-semibold text-base truncate mb-1">{user.name}</h3>
-          <p className="text-sm text-muted-foreground truncate mb-1">{user.email}</p>
-          {user.phone && (
-            <p className="text-xs text-muted-foreground truncate">{user.phone}</p>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-1 justify-end">
-          <Button variant="ghost" size="sm" onClick={() => onViewDetails(user)} title="View Details">
-            <Eye className="h-4 w-4" />
-          </Button>
-          
-          <Button variant="ghost" size="sm" onClick={() => onEdit(user)} title="Edit User">
-            <Edit className="h-4 w-4" />
-          </Button>
-          
-          <Button 
-            variant="ghost" 
-            size="sm"
-            onClick={() => onToggleStatus(user)}
-            className={user.status === 'active' ? 'text-orange-600 hover:text-orange-700' : 'text-green-600 hover:text-green-700'}
-            title={user.status === 'active' ? 'Suspend User' : 'Activate User'}
-          >
-            {user.status === 'active' ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-          </Button>
-          
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" title="Delete User">
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete User</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to delete {user.name}? This action cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => onDelete(user.id)}>
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {/* Right side: Action buttons */}
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => onViewDetails(user)} 
+              className="h-8 w-8 p-0 hover:bg-muted"
+              title="View Details"
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => onEdit(user)} 
+              className="h-8 w-8 p-0 hover:bg-muted"
+              title="Edit User"
+            >
+              <Edit className="h-4 w-4" />
+            </Button>
+            
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => onToggleStatus(user)}
+              className={`h-8 w-8 p-0 hover:bg-muted ${
+                user.status === 'active' 
+                  ? 'text-orange-600 hover:text-orange-700' 
+                  : 'text-green-600 hover:text-green-700'
+              }`}
+              title={user.status === 'active' ? 'Suspend User' : 'Activate User'}
+            >
+              {user.status === 'active' ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+            </Button>
+            
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50" 
+                  title="Delete User"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete User</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete {user.name}? This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onDelete(user.id)}>
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -292,9 +313,19 @@ export default function AdminUsers() {
       
       // Add active filters
       if (activeTab !== 'all') {
-        filters.role = activeTab;
+        // Handle role mapping for backend compatibility
+        let roleForBackend = activeTab;
+        if (activeTab === 'delivery-agent') {
+          roleForBackend = 'delivery_agent';
+        }
+        filters.role = roleForBackend;
       } else if (roleFilter !== 'all') {
-        filters.role = roleFilter;
+        // Handle role mapping for backend compatibility  
+        let roleForBackend = roleFilter;
+        if (roleFilter === 'delivery-agent') {
+          roleForBackend = 'delivery_agent';
+        }
+        filters.role = roleForBackend;
       }
       
       if (statusFilter !== 'all') {
@@ -312,9 +343,14 @@ export default function AdminUsers() {
         
         // Update pagination state
         if (response.pagination) {
-          setCurrentPage(response.pagination.currentPage);
-          setTotalPages(response.pagination.totalPages);
-          setTotalUsers(response.pagination.total);
+          setCurrentPage(response.pagination.current_page);
+          setTotalPages(response.pagination.total_pages);
+          setTotalUsers(response.pagination.total_items);
+        } else {
+          // Set default pagination for when backend doesn't return pagination
+          setCurrentPage(1);
+          setTotalPages(Math.ceil(response.data.length / itemsPerPage));
+          setTotalUsers(response.data.length);
         }
       } else {
         throw new Error(response.message || 'Failed to load users');
@@ -379,6 +415,7 @@ export default function AdminUsers() {
 
   useEffect(() => {
     loadUsers(1); // Load first page on component mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Reload data when filters change (debounced)
@@ -419,9 +456,9 @@ export default function AdminUsers() {
 
   return (
     <SidebarLayout role="admin" title="User Management" subtitle="Manage system users">
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Controls */}
-        <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
@@ -506,10 +543,10 @@ export default function AdminUsers() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="mt-6">
+          <TabsContent value={activeTab} className="mt-4">
             {filteredUsers.length === 0 && !loading ? (
-              <div className="text-center py-12">
-                <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <div className="text-center py-8">
+                <Users className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
                 <h3 className="text-lg font-semibold mb-2">No Users Found</h3>
                 <p className="text-muted-foreground">
                   {searchTerm || roleFilter !== 'all' || statusFilter !== 'all'
@@ -518,8 +555,8 @@ export default function AdminUsers() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                   {filteredUsers.map((user) => (
                     <UserCard
                       key={user.id}
@@ -533,60 +570,58 @@ export default function AdminUsers() {
                 </div>
 
                 {/* Pagination Controls */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-muted-foreground">
-                      Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalUsers)} of {totalUsers} users
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePageChange(currentPage - 1)}
-                        disabled={currentPage === 1}
-                      >
-                        Previous
-                      </Button>
-                      
-                      {/* Page numbers */}
-                      <div className="flex gap-1">
-                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                          let pageNum;
-                          if (totalPages <= 5) {
-                            pageNum = i + 1;
-                          } else if (currentPage <= 3) {
-                            pageNum = i + 1;
-                          } else if (currentPage >= totalPages - 2) {
-                            pageNum = totalPages - 4 + i;
-                          } else {
-                            pageNum = currentPage - 2 + i;
-                          }
-                          
-                          return (
-                            <Button
-                              key={pageNum}
-                              variant={currentPage === pageNum ? "default" : "outline"}
-                              size="sm"
-                              className="w-10"
-                              onClick={() => handlePageChange(pageNum)}
-                            >
-                              {pageNum}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                      
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePageChange(currentPage + 1)}
-                        disabled={currentPage === totalPages}
-                      >
-                        Next
-                      </Button>
-                    </div>
+                <div className="flex items-center justify-between pt-2 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalUsers)} of {totalUsers} users
                   </div>
-                )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                    >
+                      Previous
+                    </Button>
+                    
+                    {/* Page numbers */}
+                    <div className="flex gap-1">
+                      {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                        let pageNum;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        
+                        return (
+                          <Button
+                            key={pageNum}
+                            variant={currentPage === pageNum ? "default" : "outline"}
+                            size="sm"
+                            className="w-10"
+                            onClick={() => handlePageChange(pageNum)}
+                          >
+                            {pageNum}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </TabsContent>
