@@ -57,6 +57,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
   const roleMenus = {
     admin: [
       { icon: Home, label: t('dashboard'), href: '/' },
+      { icon: Truck, label: 'Delivery Management', href: '/admin/delivery-management', disabled: false },
       { icon: Users, label: 'Users', href: '/admin/users', disabled: true },
       { icon: Package, label: 'Products', href: '/admin/products', disabled: true },
       { icon: ShoppingBag, label: 'Orders', href: '/admin/orders', disabled: true },
