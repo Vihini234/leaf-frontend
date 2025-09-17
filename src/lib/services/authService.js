@@ -58,21 +58,45 @@ export const authService = {
     return response.data;
   },
 
-  // Forgot password
-  forgotPassword: async (email) => {
+  // Send password reset email
+  sendPasswordReset: async (email) => {
     const response = await api.post('/auth/forgot-password', { email });
     return response.data;
   },
 
-  // Reset password
-  resetPassword: async (token, newPassword) => {
-    const response = await api.post('/auth/reset-password', { token, newPassword });
+  // Verify reset token
+  verifyResetToken: async (token) => {
+    const response = await api.get(`/auth/verify-reset-token?token=${token}`);
     return response.data;
   },
 
-  // Verify email
+  // Reset password with token
+  resetPassword: async (data) => {
+    const response = await api.post('/auth/reset-password', data);
+    return response.data;
+  },
+
+  // Send email verification
+  sendEmailVerification: async (email) => {
+    const response = await api.post('/auth/send-verification', { email });
+    return response.data;
+  },
+
+  // Verify email with token
   verifyEmail: async (token) => {
-    const response = await api.post('/auth/verify-email', { token });
+    const response = await api.get(`/auth/verify-email?token=${token}`);
+    return response.data;
+  },
+
+  // Get email verification status
+  getVerificationStatus: async (userId) => {
+    const response = await api.get(`/auth/verification-status?user_id=${userId}`);
+    return response.data;
+  },
+
+  // Resend email verification
+  resendEmailVerification: async (userId) => {
+    const response = await api.post('/auth/resend-verification', { user_id: userId });
     return response.data;
   },
 };

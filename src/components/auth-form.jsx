@@ -271,6 +271,7 @@ export function AuthForm({ className, ...props }) {
                       setShowPassword={setShowPassword}
                       isLoading={isLoading}
                       onSwitchToSignup={() => switchMode('signup')}
+                      onForgotPassword={() => navigate('/forgot-password')}
                     />
                   ) : (
                     <SignupForm

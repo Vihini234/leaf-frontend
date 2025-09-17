@@ -12,6 +12,7 @@ export function LoginForm({
   setShowPassword,
   isLoading,
   onSwitchToSignup,
+  onForgotPassword,
 }) {
   const { t } = useTranslation();
 
@@ -39,6 +40,7 @@ export function LoginForm({
             variant="link"
             size="sm"
             className="ml-auto px-0 h-auto text-sm underline-offset-2 hover:underline"
+            onClick={onForgotPassword}
           >
             {t('forgotPassword')}
           </Button>

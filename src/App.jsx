@@ -35,6 +35,21 @@ const App = () => {
               {/* Public routes */}
               <Route path="/login" element={<AuthForm />} />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="/forgot-password" element={
+                <React.Suspense fallback={<div>Loading...</div>}>
+                  {React.createElement(React.lazy(() => import('./pages/auth/forgot-password.jsx')))}
+                </React.Suspense>
+              } />
+              <Route path="/reset-password" element={
+                <React.Suspense fallback={<div>Loading...</div>}>
+                  {React.createElement(React.lazy(() => import('./pages/auth/reset-password.jsx')))}
+                </React.Suspense>
+              } />
+              <Route path="/verify-email" element={
+                <React.Suspense fallback={<div>Loading...</div>}>
+                  {React.createElement(React.lazy(() => import('./pages/auth/verify-email.jsx')))}
+                </React.Suspense>
+              } />
 
               {/* Protected routes for authenticated users */}
               <Route element={<ProtectedRoute />}>
