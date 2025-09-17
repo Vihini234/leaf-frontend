@@ -65,6 +65,11 @@ const App = () => {
                     {React.createElement(React.lazy(() => import('./pages/admin/settings.jsx')))}
                   </React.Suspense>
                 } />
+                <Route path="/admin/delivery-fees" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/delivery-fees.jsx')))}
+                  </React.Suspense>
+                } />
                 <Route path="/farmer" element={<FarmerHome />} />
                 <Route path="/farmer/farm-details" element={<FarmDetails />} />
                 <Route path="/farmer/products" element={<FarmerProducts />} />

@@ -74,6 +74,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
         ]
       },
       { icon: BarChart3, label: 'Analytics', href: '/admin/analytics', disabled: false },
+      { icon: MapPin, label: 'Delivery Fees', href: '/admin/delivery-fees', disabled: false },
       { icon: Settings, label: 'Settings', href: '/admin/settings', disabled: false },
       { icon: Flag, label: 'Localization', href: '/admin/localization', disabled: false },
     ],

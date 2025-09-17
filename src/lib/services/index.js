@@ -11,6 +11,7 @@ export { default as productService } from './productService';
 export { reviewService } from './reviewService';
 export { default as analyticsService } from './analyticsService';
 export { default as settingsService } from './settingsService';
+export { default as deliveryFeesService } from './deliveryFeesService';
 
 // Re-export the main API instance
 export { default as api } from '../api';
