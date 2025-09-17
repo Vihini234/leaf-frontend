@@ -68,21 +68,21 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
         key: 'manage',
         isNested: true,
         children: [
-          { icon: Users, label: 'Users', href: '/admin/users' },
-          { icon: Package, label: 'Products', href: '/admin/products' },
           { icon: ShoppingBag, label: 'Orders', href: '/admin/orders' },
-        ]
+          { icon: Users, label: 'Users', href: '/admin/users' },
+          { icon: Package, label: 'Products', href: '/admin/products', disabled: true },
+          { icon: MapPin, label: 'Delivery Fees', href: '/admin/delivery-fees' },
+          { icon: Flag, label: 'Localization', href: '/admin/localization' },
+        ],
       },
-      { icon: BarChart3, label: 'Analytics', href: '/admin/analytics', disabled: false },
-      { icon: MapPin, label: 'Delivery Fees', href: '/admin/delivery-fees', disabled: false },
-      { icon: Settings, label: 'Settings', href: '/admin/settings', disabled: false },
-      { icon: Flag, label: 'Localization', href: '/admin/localization', disabled: false },
+      { icon: BarChart3, label: 'Analytics', href: '/admin/analytics' },
+      { icon: Settings, label: 'Settings', href: '/admin/settings' },
     ],
     farmer: [
       { icon: Home, label: t('dashboard'), href: '/' },
       { icon: Tractor, label: t('farmDetails'), href: '/farmer/farm-details' },
-  { icon: Package, label: t('myProducts'), href: '/farmer/products', disabled: false },
-  { icon: ShoppingBag, label: 'Orders', href: '/farmer/orders', disabled: false },
+      { icon: Package, label: t('myProducts'), href: '/farmer/products', disabled: false },
+      { icon: ShoppingBag, label: 'Orders', href: '/farmer/orders', disabled: false },
       { icon: BarChart3, label: 'Analytics', href: '/farmer/analytics', disabled: true },
       { icon: Settings, label: t('profile'), href: '/profile' },
     ],
@@ -101,7 +101,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
   };
 
   const toggleNestedMenu = (key) => {
-    setExpandedMenus(prev => {
+    setExpandedMenus((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(key)) {
         newSet.delete(key);
@@ -176,7 +176,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
                         <ChevronRight className="h-4 w-4" />
                       )}
                     </button>
-                    
+
                     {/* Nested items */}
                     {expandedMenus.has(item.key) && (
                       <div className="ml-4 mt-1 space-y-1">
@@ -225,7 +225,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
           <div className="border-t border-gray-200 dark:border-gray-700 p-4 space-y-2 flex-shrink-0">
             {/* Accessibility Controls */}
             <SidebarAccessibilityControls />
-            
+
             <div className="flex items-center justify-between mt-3">
               <LangSelector />
               <DarkModeSwitcher />
@@ -286,11 +286,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
                 <p className="text-sm text-gray-500 dark:text-gray-400 leading-tight">{subtitle}</p>
               )}
             </div>
-            {actions && (
-              <div className="flex items-center gap-2">
-                {actions}
-              </div>
-            )}
+            {actions && <div className="flex items-center gap-2">{actions}</div>}
             {!actions && <div className="w-10"></div>}
             {/* Spacer for balance when no actions */}
           </div>
