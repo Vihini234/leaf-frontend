@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useCart } from '@/lib/hooks/useCart';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { orderService } from '@/lib/services';
+import { paymentService, orderService } from '@/lib/services';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
+import PaymentProvider from '@/components/PaymentProvider';
+import PaymentForm from '@/components/PaymentForm';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowLeft, CheckCircle, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -16,15 +18,85 @@ export default function CheckoutPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [address, setAddress] = useState('');
+  const [step, setStep] = useState('review'); // 'review', 'payment', 'success'
+  const [placing, setPlacing] = useState(false);
+  const [error, setError] = useState('');
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [orderId, setOrderId] = useState(null);
 
   // Autofill address from user on mount and when user changes
   useEffect(() => {
     if (user?.address) setAddress(user.address);
   }, [user?.address]);
-  const [placing, setPlacing] = useState(false);
-  const [error, setError] = useState('');
+
+  // Prepare order data
+  const orderData = {
+    customer_id: user?.id,
+    delivery_address: address,
+    district_id: user?.district_id || null,
+    total_amount: cart.total,
+    items: cart.items.map(item => ({
+      product_id: item.product_id,
+      farmer_id: item.farmer_id,
+      quantity: item.quantity,
+      unit_price: item.price,
+      total_price: item.price * item.quantity,
+      status: 'pending',
+    })),
+  };
+
+  const handleProceedToPayment = () => {
+    if (!user?.id) {
+      setError('Please log in to continue');
+      return;
+    }
+    if (!address.trim()) {
+      setError('Delivery address is required');
+      return;
+    }
+    if (!cart.items.length) {
+      setError('Cart is empty');
+      return;
+    }
+    
+    setError('');
+    setStep('payment');
+  };
+
+  const handlePaymentSuccess = async (paymentIntent) => {
+    try {
+      setPlacing(true);
+      setError('');
+
+      // Create order after successful payment
+      const orderResult = await paymentService.handlePaymentSuccess(
+        paymentIntent.id, 
+        orderData
+      );
+
+      if (orderResult.success) {
+        setOrderId(orderResult.order_id);
+        setPaymentSuccess(true);
+        setStep('success');
+        clearCart();
+      } else {
+        throw new Error(orderResult.message || 'Failed to create order');
+      }
+    } catch (err) {
+      console.error('Error handling payment success:', err);
+      setError(err.message || 'Failed to process order after payment');
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  const handlePaymentError = (error) => {
+    console.error('Payment error:', error);
+    setError(error.message || 'Payment failed. Please try again.');
+  };
 
   const handlePlaceOrder = async () => {
+    // Fallback for when payments are disabled
     setPlacing(true);
     setError('');
     try {
@@ -32,24 +104,15 @@ export default function CheckoutPage() {
       if (!address.trim()) throw new Error('Delivery address required');
       if (!cart.items.length) throw new Error('Cart is empty');
 
-      const orderData = {
-        customer_id: user.id,
-        delivery_address: address,
-        district_id: user.district_id || null,
-        total_amount: cart.total,
-        items: cart.items.map(item => ({
-          product_id: item.product_id,
-          farmer_id: item.farmer_id,
-          quantity: item.quantity,
-          unit_price: item.price,
-          total_price: item.price * item.quantity,
-          status: 'pending',
-        })),
-      };
-      const res = await orderService.createOrder(orderData);
+      const res = await orderService.createOrder({
+        ...orderData,
+        payment_status: 'pending'
+      });
+      
       if (res.data && res.data.success) {
+        setOrderId(res.data.order_id);
         clearCart();
-        navigate('/customer/orders');
+        setStep('success');
       } else {
         setError(res.data?.message || 'Failed to place order');
       }
@@ -71,55 +134,146 @@ export default function CheckoutPage() {
             <span className="flex-1 h-0.5 bg-blue-600 mx-2" />
           </li>
           <li className="flex-1 flex items-center gap-2">
-            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white">2</span>
-            <span className="ml-2">Checkout</span>
+            <span className={`flex items-center justify-center w-6 h-6 rounded-full ${
+              step === 'review' ? 'bg-blue-600 text-white' : 'bg-gray-300'
+            }`}>2</span>
+            <span className="ml-2">Review</span>
+            <span className={`flex-1 h-0.5 mx-2 ${
+              step === 'payment' || step === 'success' ? 'bg-blue-600' : 'bg-gray-300'
+            }`} />
+          </li>
+          <li className="flex-1 flex items-center gap-2">
+            <span className={`flex items-center justify-center w-6 h-6 rounded-full ${
+              step === 'payment' ? 'bg-blue-600 text-white' : 
+              step === 'success' ? 'bg-green-600 text-white' : 'bg-gray-300'
+            }`}>
+              {step === 'success' ? <CheckCircle className="h-4 w-4" /> : '3'}
+            </span>
+            <span className="ml-2">Payment</span>
           </li>
         </ol>
       </div>
-  <div className="container mx-auto px-4 py-6 max-w-6xl">
+
+      <div className="container mx-auto px-4 py-6 max-w-6xl">
         {/* Header with back button */}
         <div className="flex items-center gap-3 mb-8">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate(-1)}
+            onClick={() => step === 'payment' ? setStep('review') : navigate(-1)}
             className="flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-            </svg>
+            <ArrowLeft className="h-4 w-4" />
             {t('back')}
           </Button>
           <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t('checkout') || 'Checkout'}</h1>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+            {step === 'review' && (t('checkout') || 'Checkout')}
+            {step === 'payment' && (t('payment') || 'Payment')}
+            {step === 'success' && (t('orderConfirmation') || 'Order Confirmed')}
+          </h1>
         </div>
-        <Card className="p-4 mb-6">
-          <div className="mb-4">
-            <label className="block mb-1 font-medium">{t('deliveryAddress') || 'Delivery Address'}</label>
-            <div className="px-3 py-2 rounded bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700">
-              {address || <span className="italic text-gray-400">{t('noAddressOnProfile') || 'No address on profile'}</span>}
+
+        {/* Review Step */}
+        {step === 'review' && (
+          <Card className="p-4 mb-6">
+            <div className="mb-4">
+              <label className="block mb-1 font-medium">{t('deliveryAddress') || 'Delivery Address'}</label>
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder={t('enterDeliveryAddress') || 'Enter delivery address'}
+                className="w-full"
+              />
             </div>
-          </div>
-          <div className="mb-4">
-            <span className="font-medium">{t('orderSummary') || 'Order Summary'}:</span>
-            <ul className="mt-2 space-y-2">
-              {cart.items.map(item => (
-                <li key={item.id} className="flex justify-between items-center">
-                  <span>{item.name} x {item.quantity}</span>
-                  <span>Rs. {item.price * item.quantity}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 font-bold text-lg flex justify-between">
-              <span>{t('total') || 'Total'}:</span>
-              <span>Rs. {cart.total}</span>
+            
+            <div className="mb-4">
+              <span className="font-medium">{t('orderSummary') || 'Order Summary'}:</span>
+              <ul className="mt-2 space-y-2">
+                {cart.items.map(item => (
+                  <li key={item.id} className="flex justify-between items-center">
+                    <span>{item.name} x {item.quantity}</span>
+                    <span>Rs. {(item.price * item.quantity).toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 font-bold text-lg flex justify-between">
+                <span>{t('total') || 'Total'}:</span>
+                <span>Rs. {cart.total.toFixed(2)}</span>
+              </div>
             </div>
-          </div>
-          {error && <div className="text-red-600 mb-2">{error}</div>}
-          <Button onClick={handlePlaceOrder} disabled={placing || !cart.items.length} className="w-full mt-2">
-            {placing ? <Loader2 className="h-4 w-4 animate-spin" /> : t('placeOrder') || 'Place Order'}
-          </Button>
-        </Card>
+            
+            {error && <div className="text-red-600 mb-2">{error}</div>}
+            
+            {paymentService.isPaymentEnabled() ? (
+              <Button 
+                onClick={handleProceedToPayment} 
+                disabled={!cart.items.length} 
+                className="w-full mt-2"
+              >
+                <CreditCard className="mr-2 h-4 w-4" />
+                {t('proceedToPayment') || 'Proceed to Payment'}
+              </Button>
+            ) : (
+              <Button 
+                onClick={handlePlaceOrder} 
+                disabled={placing || !cart.items.length} 
+                className="w-full mt-2"
+              >
+                {placing ? <Loader2 className="h-4 w-4 animate-spin" /> : t('placeOrder') || 'Place Order'}
+              </Button>
+            )}
+          </Card>
+        )}
+
+        {/* Payment Step */}
+        {step === 'payment' && (
+          <Card className="p-6">
+            <PaymentProvider
+              orderData={orderData}
+              onPaymentSuccess={handlePaymentSuccess}
+              onPaymentError={handlePaymentError}
+            >
+              <PaymentForm
+                amount={cart.total}
+                onPaymentSuccess={handlePaymentSuccess}
+                onPaymentError={handlePaymentError}
+                isProcessing={placing}
+              />
+            </PaymentProvider>
+          </Card>
+        )}
+
+        {/* Success Step */}
+        {step === 'success' && (
+          <Card className="p-6 text-center">
+            <div className="space-y-4">
+              <CheckCircle className="h-16 w-16 text-green-600 mx-auto" />
+              <h2 className="text-2xl font-bold text-green-600">
+                {t('orderPlacedSuccessfully') || 'Order Placed Successfully!'}
+              </h2>
+              {orderId && (
+                <p className="text-muted-foreground">
+                  {t('orderNumber') || 'Order Number'}: #{orderId}
+                </p>
+              )}
+              <p className="text-muted-foreground">
+                {paymentSuccess 
+                  ? (t('paymentConfirmedMessage') || 'Your payment has been confirmed and your order is being processed.')
+                  : (t('orderConfirmedMessage') || 'Your order has been confirmed and is being processed.')
+                }
+              </p>
+              <div className="flex gap-4 justify-center">
+                <Button onClick={() => navigate('/customer/orders')}>
+                  {t('viewOrders') || 'View Orders'}
+                </Button>
+                <Button variant="outline" onClick={() => navigate('/')}>
+                  {t('continueShopping') || 'Continue Shopping'}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
     </TopNavLayout>
   );

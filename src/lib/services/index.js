@@ -1,4 +1,5 @@
 export { default as orderService } from './orderService';
+export { default as paymentService } from './paymentService';
 // Centralized API services export
 export { default as authService } from './authService';
 export { default as userService } from './userService';
