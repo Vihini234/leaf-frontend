@@ -70,7 +70,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
         children: [
           { icon: Users, label: 'Users', href: '/admin/users' },
           { icon: Package, label: 'Products', href: '/admin/products' },
-          { icon: ShoppingBag, label: 'Orders & Delivery', href: '/admin/orders' },
+          { icon: ShoppingBag, label: 'Orders', href: '/admin/orders' },
         ]
       },
       { icon: BarChart3, label: 'Analytics', href: '/admin/analytics', disabled: false },
