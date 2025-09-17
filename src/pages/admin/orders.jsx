@@ -1,10 +1,29 @@
 import React, { useState, useEffect } from 'react';
+import {
+  Search,
+  Filter,
+  Eye,
+  RefreshCw,
+  User,
+  MapPin,
+  Phone,
+  DollarSign,
+  Package,
+  Truck,
+  CheckCircle,
+  Clock,
+  XCircle,
+  UserX,
+  UserPlus,
+  ShoppingBag
+} from 'lucide-react';
 import { SidebarLayout } from '@/components/layouts/SidebarLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Select,
   SelectContent,
@@ -19,32 +38,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import {
-  ShoppingBag,
-  Search,
-  Filter,
-  Eye,
-  RefreshCw,
-  User,
-  MapPin,
-  Phone,
-  Calendar,
-  DollarSign,
-  Package,
-  Truck,
-  CheckCircle,
-  Clock,
-  AlertCircle,
-  XCircle
-} from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
 import orderService from '@/lib/services/orderService';
+import userService from '@/lib/services/userService';
 
 const STATUS_COLORS = {
   'pending': 'bg-yellow-100 text-yellow-800',
   'confirmed': 'bg-blue-100 text-blue-800',
   'ready_for_pickup': 'bg-purple-100 text-purple-800',
+  'assigned': 'bg-indigo-100 text-indigo-800',
   'picked_up': 'bg-orange-100 text-orange-800',
+  'in_transit': 'bg-orange-100 text-orange-800',
   'out_for_delivery': 'bg-indigo-100 text-indigo-800',
   'delivered': 'bg-green-100 text-green-800',
   'cancelled': 'bg-red-100 text-red-800'
@@ -54,7 +58,9 @@ const STATUS_ICONS = {
   'pending': Clock,
   'confirmed': CheckCircle,
   'ready_for_pickup': Package,
+  'assigned': UserPlus,
   'picked_up': Truck,
+  'in_transit': Truck,
   'out_for_delivery': Truck,
   'delivered': CheckCircle,
   'cancelled': XCircle
@@ -64,131 +70,177 @@ const STATUS_LABELS = {
   'pending': 'Pending',
   'confirmed': 'Confirmed',
   'ready_for_pickup': 'Ready for Pickup',
+  'assigned': 'Assigned',
   'picked_up': 'Picked Up',
+  'in_transit': 'In Transit',
   'out_for_delivery': 'Out for Delivery',
   'delivered': 'Delivered',
   'cancelled': 'Cancelled'
 };
 
-function OrderCard({ order, onViewDetails }) {
+function OrderCard({ order, onViewDetails, onUnassignAgent, onAssignAgent, onReassignAgent, onUpdateStatus }) {
   const { formatPrice } = useCurrency();
   const StatusIcon = STATUS_ICONS[order.status] || Clock;
-  
+
   return (
-    <Card className="w-full">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <StatusIcon className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <CardTitle className="text-lg">Order #{order.id}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {new Date(order.created_at).toLocaleDateString()}
-              </p>
+    <Card className="p-6">
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <CardTitle className="text-lg">Order #{order.id}</CardTitle>
+            <div className="text-sm text-muted-foreground">
+              {new Date(order.created_at).toLocaleDateString()}
             </div>
           </div>
           <Badge className={STATUS_COLORS[order.status]}>
+            <StatusIcon className="h-3 w-3 mr-1" />
             {STATUS_LABELS[order.status]}
           </Badge>
         </div>
-      </CardHeader>
-      
-      <CardContent className="space-y-4">
-        {/* Customer Info */}
-        <div className="space-y-2 text-sm">
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4 mb-4">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <User className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">Customer:</span>
             <span>{order.customer_name}</span>
           </div>
-          
           <div className="flex items-start gap-2">
             <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
             <div>
-              <span className="font-medium">Delivery Address:</span>
               <p className="text-muted-foreground">{order.delivery_address}</p>
             </div>
           </div>
-          
           {order.customer_phone && (
             <div className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">Phone:</span>
               <span>{order.customer_phone}</span>
             </div>
           )}
-          
+        </div>
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <DollarSign className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">Total:</span>
             <span className="font-bold text-green-600">{formatPrice(order.total_amount)}</span>
           </div>
-          
           {order.delivery_agent_name && (
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">Delivery Agent:</span>
               <span>{order.delivery_agent_name}</span>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Order Items Preview */}
-        {order.items && order.items.length > 0 && (
+      {order.items && order.items.length > 0 && (
+        <div className="mb-4">
+          <h4 className="font-medium mb-2">Items:</h4>
           <div className="text-sm">
-            <span className="font-medium">Items:</span>
-            <div className="mt-1 space-y-1">
-              {order.items.slice(0, 3).map((item, index) => (
-                <div key={index} className="text-muted-foreground">
-                  {item.quantity}x {item.product_name} - {formatPrice(item.price)}
-                </div>
-              ))}
-              {order.items.length > 3 && (
-                <div className="text-muted-foreground">
-                  +{order.items.length - 3} more items...
-                </div>
-              )}
-            </div>
+            {order.items.slice(0, 3).map((item, index) => (
+              <div key={`${order.id}-item-${index}`} className="text-muted-foreground">
+                {item.product_name} x {item.quantity}
+              </div>
+            ))}
+            {order.items.length > 3 && (
+              <div className="text-muted-foreground">
+                +{order.items.length - 3} more items...
+              </div>
+            )}
           </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => onViewDetails(order)}>
+          <Eye className="h-4 w-4 mr-1" />
+          View Details
+        </Button>
+
+        {/* Assignment Actions */}
+        {order.status === 'ready_for_pickup' && !order.delivery_agent_id && (
+          <Button
+            variant="default"
+            size="sm"
+            className="bg-blue-600 hover:bg-blue-700"
+            onClick={() => onAssignAgent(order)}
+          >
+            <UserPlus className="h-4 w-4 mr-1" />
+            Assign Agent
+          </Button>
         )}
 
-        {/* Actions */}
-        <div className="flex gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onViewDetails(order)}>
-            <Eye className="h-4 w-4 mr-1" />
-            View Details
+        {order.delivery_agent_name && order.status === 'assigned' && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onUnassignAgent(order.id)}
+            >
+              <UserX className="h-4 w-4 mr-1" />
+              Unassign
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onReassignAgent(order)}
+            >
+              <UserPlus className="h-4 w-4 mr-1" />
+              Reassign
+            </Button>
+          </>
+        )}
+
+        {/* Status Update Actions */}
+        {['assigned', 'picked_up', 'in_transit'].includes(order.status) && (
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => onUpdateStatus(order.id, 'delivered')}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            <CheckCircle className="h-4 w-4 mr-1" />
+            Mark Delivered
           </Button>
-        </div>
-      </CardContent>
+        )}
+
+        {order.status === 'pending' && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => onUpdateStatus(order.id, 'cancelled')}
+          >
+            <XCircle className="h-4 w-4 mr-1" />
+            Cancel Order
+          </Button>
+        )}
+      </div>
     </Card>
   );
 }
 
-function OrderDetailsDialog({ order, onClose }) {
+function OrderDetailsDialog({ order, onClose, onUnassignAgent }) {
   const { formatPrice } = useCurrency();
-  
+
   if (!order) return null;
 
   return (
     <Dialog open={!!order} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Order #{order.id} Details</DialogTitle>
         </DialogHeader>
         
         <div className="space-y-6">
-          {/* Order Status */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between">
             <Badge className={STATUS_COLORS[order.status]} variant="outline">
               {STATUS_LABELS[order.status]}
             </Badge>
-            <span className="text-sm text-muted-foreground">
+            <div className="text-sm text-muted-foreground">
               Placed on {new Date(order.created_at).toLocaleDateString()}
-            </span>
+            </div>
           </div>
 
-          {/* Customer Information */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid md:grid-cols-2 gap-6">
             <div>
               <h3 className="font-semibold mb-3">Customer Information</h3>
               <div className="space-y-2 text-sm">
@@ -210,122 +262,150 @@ function OrderDetailsDialog({ order, onClose }) {
               <h3 className="font-semibold mb-3">Delivery Information</h3>
               <div className="space-y-2 text-sm">
                 <div>
-                  <span className="font-medium">Address:</span>
-                  <p className="text-muted-foreground">{order.delivery_address}</p>
+                  <span className="font-medium">Address:</span> {order.delivery_address}
                 </div>
                 {order.delivery_agent_name && (
                   <div>
-                    <span className="font-medium">Delivery Agent:</span> {order.delivery_agent_name}
-                  </div>
-                )}
-                {order.delivery_notes && (
-                  <div>
-                    <span className="font-medium">Notes:</span>
-                    <p className="text-muted-foreground">{order.delivery_notes}</p>
+                    <span className="font-medium">Agent:</span> {order.delivery_agent_name}
+                    {order.status === 'assigned' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="ml-2"
+                        onClick={() => onUnassignAgent(order.id)}
+                      >
+                        <UserX className="h-4 w-4 mr-1" />
+                        Unassign
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Order Items */}
           <div>
             <h3 className="font-semibold mb-3">Order Items</h3>
-            <div className="space-y-3">
+            <div className="space-y-2">
               {order.items?.map((item, index) => (
-                <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center">
-                      <Package className="h-6 w-6 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <h4 className="font-medium">{item.product_name}</h4>
-                      <p className="text-sm text-muted-foreground">
-                        {item.farmer_name} • {item.quantity} {item.unit}
-                      </p>
+                <div key={`dialog-${order.id}-item-${index}`} className="flex justify-between items-center py-2 border-b last:border-b-0">
+                  <div>
+                    <div className="font-medium">{item.product_name}</div>
+                    <div className="text-sm text-muted-foreground">
+                      Quantity: {item.quantity} | Unit Price: {formatPrice(item.unit_price)}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-medium">{formatPrice(item.price)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatPrice(item.price_per_unit)} per {item.unit}
-                    </p>
-                  </div>
+                  <div className="font-medium">{formatPrice(item.total_price)}</div>
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Order Summary */}
-          <div className="border-t pt-4">
-            <div className="flex justify-between items-center">
-              <span className="text-lg font-semibold">Total Amount:</span>
-              <span className="text-xl font-bold text-green-600">
-                {formatPrice(order.total_amount)}
-              </span>
-            </div>
-            {order.delivery_fee && (
-              <div className="flex justify-between text-sm text-muted-foreground mt-1">
-                <span>Delivery Fee:</span>
-                <span>{formatPrice(order.delivery_fee)}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Order Timeline */}
-          {order.status_history && order.status_history.length > 0 && (
-            <div>
-              <h3 className="font-semibold mb-3">Order Timeline</h3>
-              <div className="space-y-2">
-                {order.status_history.map((status, index) => (
-                  <div key={index} className="flex items-center gap-3 text-sm">
-                    <div className="w-2 h-2 bg-primary rounded-full"></div>
-                    <span className="font-medium">{STATUS_LABELS[status.status]}</span>
-                    <span className="text-muted-foreground">
-                      {new Date(status.timestamp).toLocaleString()}
-                    </span>
-                  </div>
-                ))}
+              <div className="flex justify-between items-center pt-2 font-bold text-lg">
+                <span>Total:</span>
+                <span className="text-green-600">{formatPrice(order.total_amount)}</span>
               </div>
             </div>
-          )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-export default function AdminOrders() {
+function AssignmentDialog({ 
+  isOpen, 
+  onClose, 
+  deliveryAgents, 
+  selectedOrder, 
+  onAssign, 
+  title = "Assign Delivery Agent"
+}) {
+  const [selectedAgentId, setSelectedAgentId] = useState('');
+
+  const handleAssign = () => {
+    if (selectedAgentId && selectedOrder) {
+      onAssign(selectedOrder.id, selectedAgentId);
+      setSelectedAgentId('');
+      onClose();
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-2">
+              Select Delivery Agent:
+            </label>
+            <Select value={selectedAgentId} onValueChange={setSelectedAgentId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose an agent..." />
+              </SelectTrigger>
+              <SelectContent>
+                {deliveryAgents.map((agent) => (
+                  <SelectItem key={agent.id} value={agent.id.toString()}>
+                    {agent.name} - {agent.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleAssign} disabled={!selectedAgentId}>
+              Assign
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [filteredOrders, setFilteredOrders] = useState([]);
+  const [deliveryAgents, setDeliveryAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeTab, setActiveTab] = useState('all');
-  const [viewingOrder, setViewingOrder] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  
+  // Assignment dialog states
+  const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [showReassignDialog, setShowReassignDialog] = useState(false);
+  const [selectedOrderForAssign, setSelectedOrderForAssign] = useState(null);
 
   const loadOrders = async () => {
     try {
       setLoading(true);
-      const response = await orderService.getAllOrders();
-      if (Array.isArray(response)) {
-        setOrders(response);
-        setFilteredOrders(response);
-      } else if (response.success && Array.isArray(response.data)) {
-        setOrders(response.data);
-        setFilteredOrders(response.data);
-      } else {
-        throw new Error('Failed to load orders');
+      const [ordersResponse, agentsResponse] = await Promise.all([
+        orderService.getAllOrders(),
+        userService.getDeliveryAgents()
+      ]);
+      
+      if (Array.isArray(ordersResponse)) {
+        setOrders(ordersResponse);
+      } else if (ordersResponse?.data) {
+        setOrders(ordersResponse.data);
       }
-    } catch {
+      
+      if (Array.isArray(agentsResponse)) {
+        setDeliveryAgents(agentsResponse);
+      } else if (agentsResponse?.data) {
+        setDeliveryAgents(agentsResponse.data);
+      }
+    } catch (error) {
+      console.error('Error loading orders:', error);
       toast.error('Failed to load orders');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleViewDetails = (order) => {
-    setViewingOrder(order);
   };
 
   useEffect(() => {
@@ -338,7 +418,11 @@ export default function AdminOrders() {
 
     // Filter by active tab
     if (activeTab !== 'all') {
-      filtered = filtered.filter(order => order.status === activeTab);
+      if (activeTab === 'in_transit') {
+        filtered = filtered.filter(order => ['picked_up', 'in_transit', 'out_for_delivery'].includes(order.status));
+      } else {
+        filtered = filtered.filter(order => order.status === activeTab);
+      }
     }
 
     // Filter by status filter (if different from tab)
@@ -365,32 +449,90 @@ export default function AdminOrders() {
       pending: orders.filter(o => o.status === 'pending').length,
       confirmed: orders.filter(o => o.status === 'confirmed').length,
       ready_for_pickup: orders.filter(o => o.status === 'ready_for_pickup').length,
-      out_for_delivery: orders.filter(o => o.status === 'out_for_delivery').length,
+      assigned: orders.filter(o => o.status === 'assigned').length,
+      in_transit: orders.filter(o => ['picked_up', 'in_transit', 'out_for_delivery'].includes(o.status)).length,
       delivered: orders.filter(o => o.status === 'delivered').length,
     };
   };
 
   const counts = getTabCounts();
 
+  const handleViewDetails = (order) => {
+    setSelectedOrder(order);
+  };
+
+  const handleUnassignAgent = async (orderId) => {
+    try {
+      await orderService.unassignDeliveryAgent(orderId);
+      toast.success('Delivery agent unassigned successfully');
+      loadOrders();
+      if (selectedOrder && selectedOrder.id === orderId) {
+        setSelectedOrder(null);
+      }
+    } catch (error) {
+      console.error('Error unassigning agent:', error);
+      toast.error('Failed to unassign delivery agent');
+    }
+  };
+
+  const handleAssignAgent = (order) => {
+    setSelectedOrderForAssign(order);
+    setShowAssignDialog(true);
+  };
+
+  const handleReassignAgent = (order) => {
+    setSelectedOrderForAssign(order);
+    setShowReassignDialog(true);
+  };
+
+  const performAssignment = async (orderId, agentId) => {
+    try {
+      await orderService.assignDeliveryAgent(orderId, agentId);
+      toast.success('Delivery agent assigned successfully');
+      loadOrders();
+    } catch (error) {
+      console.error('Error assigning agent:', error);
+      toast.error('Failed to assign delivery agent');
+    }
+  };
+
+  const handleUpdateStatus = async (orderId, newStatus) => {
+    try {
+      await orderService.updateOrderStatus(orderId, newStatus);
+      toast.success(`Order status updated to ${STATUS_LABELS[newStatus]}`);
+      loadOrders();
+    } catch (error) {
+      console.error('Error updating order status:', error);
+      toast.error('Failed to update order status');
+    }
+  };
+
   if (loading) {
     return (
-      <SidebarLayout role="admin" title="Order Management" subtitle="Manage all system orders">
-        <div className="flex items-center justify-center h-64">
-          <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
+      <SidebarLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Loading orders...</p>
+          </div>
         </div>
       </SidebarLayout>
     );
   }
 
   return (
-    <SidebarLayout role="admin" title="Order Management" subtitle="Manage all system orders">
+    <SidebarLayout>
       <div className="space-y-6">
-        {/* Controls */}
-        <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold">Order Management</h1>
+        </div>
+
+        {/* Search and Filter Controls */}
+        <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
-              placeholder="Search orders by ID, customer, or delivery agent..."
+              placeholder="Search orders by ID, customer name, email, or agent..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -408,7 +550,9 @@ export default function AdminOrders() {
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="confirmed">Confirmed</SelectItem>
                 <SelectItem value="ready_for_pickup">Ready for Pickup</SelectItem>
+                <SelectItem value="assigned">Assigned</SelectItem>
                 <SelectItem value="picked_up">Picked Up</SelectItem>
+                <SelectItem value="in_transit">In Transit</SelectItem>
                 <SelectItem value="out_for_delivery">Out for Delivery</SelectItem>
                 <SelectItem value="delivered">Delivered</SelectItem>
                 <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -423,7 +567,7 @@ export default function AdminOrders() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="all">
               All ({counts.all})
             </TabsTrigger>
@@ -436,8 +580,11 @@ export default function AdminOrders() {
             <TabsTrigger value="ready_for_pickup">
               Ready ({counts.ready_for_pickup})
             </TabsTrigger>
-            <TabsTrigger value="out_for_delivery">
-              Delivering ({counts.out_for_delivery})
+            <TabsTrigger value="assigned">
+              Assigned ({counts.assigned})
+            </TabsTrigger>
+            <TabsTrigger value="in_transit">
+              In Transit ({counts.in_transit})
             </TabsTrigger>
             <TabsTrigger value="delivered">
               Delivered ({counts.delivered})
@@ -462,19 +609,43 @@ export default function AdminOrders() {
                     key={order.id}
                     order={order}
                     onViewDetails={handleViewDetails}
+                    onUnassignAgent={handleUnassignAgent}
+                    onAssignAgent={handleAssignAgent}
+                    onReassignAgent={handleReassignAgent}
+                    onUpdateStatus={handleUpdateStatus}
                   />
                 ))}
               </div>
             )}
           </TabsContent>
         </Tabs>
-
-        {/* Order Details Dialog */}
-        <OrderDetailsDialog 
-          order={viewingOrder} 
-          onClose={() => setViewingOrder(null)}
-        />
       </div>
+
+      {/* Order Details Dialog */}
+      <OrderDetailsDialog
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        onUnassignAgent={handleUnassignAgent}
+      />
+
+      {/* Assignment Dialogs */}
+      <AssignmentDialog
+        isOpen={showAssignDialog}
+        onClose={() => setShowAssignDialog(false)}
+        deliveryAgents={deliveryAgents}
+        selectedOrder={selectedOrderForAssign}
+        onAssign={performAssignment}
+        title="Assign Delivery Agent"
+      />
+
+      <AssignmentDialog
+        isOpen={showReassignDialog}
+        onClose={() => setShowReassignDialog(false)}
+        deliveryAgents={deliveryAgents}
+        selectedOrder={selectedOrderForAssign}
+        onAssign={performAssignment}
+        title="Reassign Delivery Agent"
+      />
     </SidebarLayout>
   );
 }

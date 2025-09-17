@@ -5,7 +5,6 @@ import { AccessibilityControls } from '@/components/accessibility-controls';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { DynamicHome } from '@/components/DynamicHome';
 import AdminHome from '@/pages/admin';
-import AdminDeliveryManagement from '@/pages/admin/delivery-management';
 import CustomerHome from '@/pages/customer';
 import OrderHistory from '@/pages/customer/order-history.jsx';
 import OrderDetails from '@/pages/customer/order-details.jsx';
@@ -41,7 +40,6 @@ const App = () => {
               <Route element={<ProtectedRoute />}>
                 {/* Specific role routes (alternative access paths) */}
                 <Route path="/admin" element={<AdminHome />} />
-                <Route path="/admin/delivery-management" element={<AdminDeliveryManagement />} />
                 <Route path="/admin/users" element={
                   <React.Suspense fallback={<div>Loading...</div>}>
                     {React.createElement(React.lazy(() => import('./pages/admin/users.jsx')))}

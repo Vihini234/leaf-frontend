@@ -18,10 +18,10 @@ export default function AdminHome() {
 
   const quickActions = [
     {
-      title: 'Delivery Management',
-      description: 'Manage order assignments and delivery agents',
+      title: 'Orders & Delivery',
+      description: 'Manage orders, delivery assignments and agents',
       icon: ShoppingBag,
-      href: '/admin/delivery-management',
+      href: '/admin/orders',
       enabled: true
     },
     {

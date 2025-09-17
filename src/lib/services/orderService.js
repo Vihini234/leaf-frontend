@@ -49,6 +49,12 @@ const orderService = {
     return response.data;
   },
 
+  // Unassign delivery agent from order (Admin only) - PUT /api/admin/orders/{id}/unassign
+  async unassignDeliveryAgent(orderId) {
+    const response = await api.put(`/admin/orders/${orderId}/unassign`);
+    return response.data;
+  },
+
   // Transfer order to different delivery agent (Admin only) - PUT /api/admin/orders/{id}/transfer
   async transferDeliveryAgent(orderId, newDeliveryAgentId) {
     const response = await api.put(`/admin/orders/${orderId}/transfer`, {
