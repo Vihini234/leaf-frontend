@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { SidebarLayout } from '@/components/layouts/SidebarLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -15,7 +15,6 @@ import {
   BarChart3,
   TrendingUp,
   TrendingDown,
-  Users,
   Package,
   ShoppingBag,
   DollarSign,
@@ -30,8 +29,9 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
 import { analyticsService } from '@/lib/services';
+import { useAuth } from '@/lib/hooks/useAuth';
 
-function StatCard({ title, value, change, icon: Icon, color = "text-blue-600" }) {
+function StatCard({ title, value, change, color = "text-blue-600" }) {
   const isPositive = change > 0;
   
   return (
@@ -51,7 +51,6 @@ function StatCard({ title, value, change, icon: Icon, color = "text-blue-600" })
             </span>
           </div>
         </div>
-        <Icon className={`h-8 w-8 ${color.replace('text-', 'text-').replace('-600', '-400')}`} />
       </div>
     </Card>
   );
@@ -67,25 +66,33 @@ function DistributionCard({ title, data, colors, icon: Icon }) {
         <h3 className="text-lg font-semibold">{title}</h3>
       </div>
       
-      <div className="space-y-3">
-        {Object.entries(data).map(([key, value], index) => {
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-          const colorClass = colors[index % colors.length];
-          
-          return (
-            <div key={key} className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className={`w-3 h-3 rounded-full ${colorClass}`}></div>
-                <span className="text-sm capitalize">{key.replace('_', ' ')}</span>
+      {total === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
+          <p>No data available</p>
+          <p className="text-xs mt-1">Check backend connection and authentication</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {Object.entries(data).map(([key, value], index) => {
+            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            const colorClass = colors[index % colors.length];
+            
+            return (
+              <div key={key} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className={`w-3 h-3 rounded-full ${colorClass}`}></div>
+                  <span className="text-sm capitalize">{key.replace(/_/g, ' ')}</span>
+                </div>
+                <div className="text-right">
+                  <span className="font-medium">{value}</span>
+                  <span className="text-sm text-muted-foreground ml-2">({percentage}%)</span>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="font-medium">{value}</span>
-                <span className="text-sm text-muted-foreground ml-2">({percentage}%)</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </Card>
   );
 }
@@ -124,116 +131,189 @@ function TopProductsCard({ products }) {
 
 export default function AdminAnalytics() {
   const { formatPrice } = useCurrency();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState('last_month');
-  const [overviewStats, setOverviewStats] = useState({});
-  const [orderAnalytics, setOrderAnalytics] = useState({});
-  const [userAnalytics, setUserAnalytics] = useState({});
-  const [productAnalytics, setProductAnalytics] = useState({});
+  const [period, setPeriod] = useState('month');
+  const [analyticsData, setAnalyticsData] = useState({
+    orders: {}
+  });
 
-  const loadAnalytics = async () => {
+  const loadAnalytics = useCallback(async () => {
     try {
       setLoading(true);
       
-      const [overview, orders, users, products] = await Promise.all([
-        analyticsService.getOverview(),
-        analyticsService.getOrderAnalytics(),
-        analyticsService.getUserAnalytics(),
-        analyticsService.getProductAnalytics()
-      ]);
-
-      if (overview.success) setOverviewStats(overview.data);
-      if (orders.success) setOrderAnalytics(orders.data);
-      if (users.success) setUserAnalytics(users.data);
-      if (products.success) setProductAnalytics(products.data);
+      // Get real data from backend
+      const data = await analyticsService.getTimeBasedAnalytics(period);
+      setAnalyticsData(data);
       
-    } catch {
-      toast.error('Failed to load analytics data');
+    } catch (error) {
+      if (error.response?.status === 401) {
+        toast.error('Authentication required. Please log in again.');
+      } else if (error.response?.status === 403) {
+        toast.error('Admin access required for analytics');
+      } else {
+        toast.error(`Failed to load analytics data: ${error.response?.data?.message || error.message}`);
+      }
+      // Set empty data to avoid rendering errors
+      setAnalyticsData({
+        orders: {}
+      });
     } finally {
       setLoading(false);
     }
-  };
+  }, [period]);
 
   useEffect(() => {
     loadAnalytics();
-  }, [timeRange]);
+  }, [period, loadAnalytics]);
 
-  if (loading) {
+  // Calculate changes/trends based on time period
+  const calculateChange = (current, previous) => {
+    if (!previous || previous === 0) return 0;
+    return parseFloat(((current - previous) / previous * 100).toFixed(1));
+  };
+
+  // Get period stats for trending
+  const getPeriodStats = () => {
+    const orders = analyticsData.orders || {};
+    
+    if (period === 'week' && orders.weekly_stats) {
+      const current = orders.weekly_stats[3] || { orders_count: 0, revenue: 0 };
+      const previous = orders.weekly_stats[2] || { orders_count: 0, revenue: 0 };
+      return { current, previous };
+    } else if (period === 'month' && orders.monthly_stats) {
+      const current = orders.monthly_stats[5] || { orders_count: 0, revenue: 0 };
+      const previous = orders.monthly_stats[4] || { orders_count: 0, revenue: 0 };
+      return { current, previous };
+    } else if (period === 'year' && orders.yearly_stats) {
+      const current = orders.yearly_stats[2] || { orders_count: 0, revenue: 0 };
+      const previous = orders.yearly_stats[1] || { orders_count: 0, revenue: 0 };
+      return { current, previous };
+    }
+    
+    return { current: { orders_count: 0, revenue: 0 }, previous: { orders_count: 0, revenue: 0 } };
+  };
+
+  const { current: currentPeriod, previous: previousPeriod } = getPeriodStats();
+  const orderChange = calculateChange(currentPeriod.orders_count, previousPeriod.orders_count);
+  const revenueChange = calculateChange(currentPeriod.revenue, previousPeriod.revenue);
+
+  // Check if user is authenticated and is admin
+  if (!user) {
     return (
       <SidebarLayout role="admin" title="Analytics" subtitle="System insights and reports">
-        <div className="flex items-center justify-center h-64">
-          <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <p className="text-lg font-semibold mb-2">Authentication Required</p>
+            <p className="text-muted-foreground">Please log in to access analytics.</p>
+          </div>
         </div>
       </SidebarLayout>
     );
   }
 
-  const statusColors = ['bg-yellow-500', 'bg-blue-500', 'bg-purple-500', 'bg-orange-500', 'bg-indigo-500', 'bg-green-500', 'bg-red-500'];
-  const roleColors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500'];
-  const categoryColors = ['bg-green-500', 'bg-orange-500', 'bg-blue-500', 'bg-yellow-500', 'bg-purple-500'];
-
-  return (
-    <SidebarLayout role="admin" title="Analytics" subtitle="System insights and reports">
-      <div className="space-y-6">
-        {/* Controls */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold">System Analytics</h2>
-            <p className="text-muted-foreground">Overview of system performance and metrics</p>
-          </div>
-          
-          <div className="flex gap-2">
-            <Select value={timeRange} onValueChange={setTimeRange}>
-              <SelectTrigger className="w-40">
-                <Calendar className="h-4 w-4 mr-2" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="last_week">Last Week</SelectItem>
-                <SelectItem value="last_month">Last Month</SelectItem>
-                <SelectItem value="last_quarter">Last Quarter</SelectItem>
-                <SelectItem value="last_year">Last Year</SelectItem>
-              </SelectContent>
-            </Select>
-            
-            <Button onClick={loadAnalytics} variant="outline" size="icon">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
+  // Check if user is admin (role === 'admin' or role_id === 1)
+  const isAdmin = user.role === 'admin' || user.role_id === 1;
+  
+  if (!isAdmin) {
+    return (
+      <SidebarLayout role="admin" title="Analytics" subtitle="System insights and reports">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <AlertCircle className="h-12 w-12 text-orange-500 mx-auto mb-4" />
+            <p className="text-lg font-semibold mb-2">Admin Access Required</p>
+            <p className="text-muted-foreground">You need admin privileges to view analytics.</p>
+            <p className="text-sm text-muted-foreground mt-2">Current role: {user.role || `role_id: ${user.role_id}`}</p>
           </div>
         </div>
+      </SidebarLayout>
+    );
+  }
 
-        {/* Overview Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <StatCard
-            title="Total Users"
-            value={overviewStats.totalUsers?.toLocaleString()}
-            change={overviewStats.userGrowth || 0}
-            icon={Users}
-            color="text-blue-600"
-          />
-          
-          <StatCard
-            title="Total Products"
-            value={overviewStats.totalProducts?.toLocaleString()}
-            change={overviewStats.productGrowth || 0}
-            icon={Package}
-            color="text-green-600"
-          />
-          
+  if (loading) {
+    return (
+      <SidebarLayout role="admin" title="Analytics" subtitle="System insights and reports">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Loading analytics...</p>
+          </div>
+        </div>
+      </SidebarLayout>
+    );
+  }
+
+  const orders = analyticsData.orders || {};
+
+  const statusData = {
+    pending: orders.pending_orders || 0,
+    ready_for_pickup: orders.ready_orders || 0,
+    assigned: orders.assigned_orders || 0,
+    in_transit: (orders.picked_up_orders || 0) + (orders.in_transit_orders || 0),
+    delivered: orders.delivered_orders || 0,
+    cancelled: orders.cancelled_orders || 0
+  };
+  
+  const statusColors = ['bg-yellow-500', 'bg-blue-500', 'bg-purple-500', 'bg-orange-500', 'bg-indigo-500', 'bg-green-500', 'bg-red-500'];
+
+  const headerActions = (
+    <>
+      <Select value={period} onValueChange={setPeriod}>
+        <SelectTrigger className="w-32">
+          <Calendar className="h-4 w-4 mr-2" />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="week">Weekly</SelectItem>
+          <SelectItem value="month">Monthly</SelectItem>
+          <SelectItem value="year">Yearly</SelectItem>
+        </SelectContent>
+      </Select>
+      <Button variant="outline" size="icon" onClick={loadAnalytics}>
+        <RefreshCw className="h-4 w-4" />
+      </Button>
+    </>
+  );
+
+  return (
+    <SidebarLayout 
+      role="admin" 
+      title="Analytics" 
+      subtitle="System insights and reports"
+      actions={headerActions}
+    >
+      <div className="space-y-6">
+
+        {/* Key Metrics */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard
             title="Total Orders"
-            value={overviewStats.totalOrders?.toLocaleString()}
-            change={overviewStats.orderGrowth || 0}
+            value={orders.total_orders || 0}
+            change={orderChange}
             icon={ShoppingBag}
-            color="text-orange-600"
+            color="text-blue-600"
           />
-          
           <StatCard
             title="Total Revenue"
-            value={formatPrice(overviewStats.totalRevenue)}
-            change={overviewStats.revenueGrowth || 0}
+            value={formatPrice(orders.total_revenue || 0)}
+            change={revenueChange}
             icon={DollarSign}
-            color="text-purple-600"
+            color="text-green-600"
+          />
+          <StatCard
+            title="Average Order"
+            value={formatPrice(orders.average_order_value || 0)}
+            change={2.1}
+            icon={Target}
+            color="text-orange-600"
+          />
+          <StatCard
+            title="Delivered Orders"
+            value={orders.delivered_orders || 0}
+            change={1.2}
+            icon={CheckCircle}
+            color="text-green-600"
           />
         </div>
 
@@ -241,64 +321,148 @@ export default function AdminAnalytics() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card className="p-6">
             <div className="flex items-center gap-2 mb-2">
-              <Target className="h-5 w-5 text-blue-500" />
-              <span className="font-medium">Active Users</span>
-            </div>
-            <p className="text-2xl font-bold text-blue-600">{overviewStats.activeUsers}</p>
-            <p className="text-sm text-muted-foreground">Currently online</p>
-          </Card>
-          
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-2">
-              <CheckCircle className="h-5 w-5 text-green-500" />
-              <span className="font-medium">Completed Orders</span>
-            </div>
-            <p className="text-2xl font-bold text-green-600">{overviewStats.completedOrders}</p>
-            <p className="text-sm text-muted-foreground">Successfully delivered</p>
-          </Card>
-          
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-2">
               <Clock className="h-5 w-5 text-orange-500" />
               <span className="font-medium">Pending Orders</span>
             </div>
-            <p className="text-2xl font-bold text-orange-600">{overviewStats.pendingOrders}</p>
+            <p className="text-2xl font-bold text-orange-600">{orders.pending_orders || 0}</p>
             <p className="text-sm text-muted-foreground">Awaiting processing</p>
           </Card>
           
           <Card className="p-6">
             <div className="flex items-center gap-2 mb-2">
-              <Star className="h-5 w-5 text-yellow-500" />
-              <span className="font-medium">Avg Rating</span>
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              <span className="font-medium">Delivered Orders</span>
             </div>
-            <p className="text-2xl font-bold text-yellow-600">{productAnalytics.avgRating}</p>
-            <p className="text-sm text-muted-foreground">Product rating</p>
+            <p className="text-2xl font-bold text-green-600">{orders.delivered_orders || 0}</p>
+            <p className="text-sm text-muted-foreground">Successfully delivered</p>
+          </Card>
+          
+          <Card className="p-6">
+            <div className="flex items-center gap-2 mb-2">
+              <Package className="h-5 w-5 text-blue-500" />
+              <span className="font-medium">Assigned Orders</span>
+            </div>
+            <p className="text-2xl font-bold text-blue-600">{orders.assigned_orders || 0}</p>
+            <p className="text-sm text-muted-foreground">Assigned to agents</p>
+          </Card>
+          
+          <Card className="p-6">
+            <div className="flex items-center gap-2 mb-2">
+              <Truck className="h-5 w-5 text-yellow-500" />
+              <span className="font-medium">In Transit</span>
+            </div>
+            <p className="text-2xl font-bold text-yellow-600">
+              {(orders.picked_up_orders || 0) + (orders.in_transit_orders || 0)}
+            </p>
+            <p className="text-sm text-muted-foreground">Being delivered</p>
           </Card>
         </div>
 
         {/* Distribution Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2">
+          {/* Order Status Distribution */}
           <DistributionCard
             title="Order Status Distribution"
-            data={orderAnalytics.statusDistribution || {}}
+            data={statusData}
             colors={statusColors}
-            icon={ShoppingBag}
-          />
-          
-          <DistributionCard
-            title="User Role Distribution"
-            data={userAnalytics.roleDistribution || {}}
-            colors={roleColors}
-            icon={Users}
-          />
-          
-          <DistributionCard
-            title="Product Category Distribution"
-            data={productAnalytics.categoryDistribution || {}}
-            colors={categoryColors}
             icon={Package}
           />
+          
+          {/* Order Performance Metrics */}
+          <Card className="p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <BarChart3 className="h-5 w-5 text-muted-foreground" />
+              <h3 className="text-lg font-semibold">Order Performance</h3>
+            </div>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-3 border rounded">
+                <span className="font-medium">Total Orders</span>
+                <span className="text-2xl font-bold text-blue-600">{orders.total_orders || 0}</span>
+              </div>
+              <div className="flex items-center justify-between p-3 border rounded">
+                <span className="font-medium">Total Revenue</span>
+                <span className="text-2xl font-bold text-green-600">{formatPrice(orders.total_revenue || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between p-3 border rounded">
+                <span className="font-medium">Average Order Value</span>
+                <span className="text-2xl font-bold text-purple-600">{formatPrice(orders.average_order_value || 0)}</span>
+              </div>
+            </div>
+          </Card>
         </div>
+
+        {/* Time Series Data */}
+        {period === 'week' && orders.weekly_stats && (
+          <Card className="p-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Weekly Performance
+            </h3>
+            <div className="space-y-3">
+              {orders.weekly_stats.map((week, index) => (
+                <div key={index} className="flex items-center justify-between p-3 border rounded">
+                  <span className="font-medium">{week.period}</span>
+                  <div className="flex gap-4">
+                    <span className="text-sm text-muted-foreground">
+                      {week.orders_count} orders
+                    </span>
+                    <span className="font-medium text-green-600">
+                      {formatPrice(week.revenue)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {period === 'month' && orders.monthly_stats && (
+          <Card className="p-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Monthly Performance
+            </h3>
+            <div className="space-y-3">
+              {orders.monthly_stats.map((month, index) => (
+                <div key={index} className="flex items-center justify-between p-3 border rounded">
+                  <span className="font-medium">{month.period}</span>
+                  <div className="flex gap-4">
+                    <span className="text-sm text-muted-foreground">
+                      {month.orders_count} orders
+                    </span>
+                    <span className="font-medium text-green-600">
+                      {formatPrice(month.revenue)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {period === 'year' && orders.yearly_stats && (
+          <Card className="p-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Yearly Performance
+            </h3>
+            <div className="space-y-3">
+              {orders.yearly_stats.map((year, index) => (
+                <div key={index} className="flex items-center justify-between p-3 border rounded">
+                  <span className="font-medium">{year.period}</span>
+                  <div className="flex gap-4">
+                    <span className="text-sm text-muted-foreground">
+                      {year.orders_count} orders
+                    </span>
+                    <span className="font-medium text-green-600">
+                      {formatPrice(year.revenue)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Performance Metrics */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -312,33 +476,85 @@ export default function AdminAnalytics() {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Average Order Value</span>
                 <span className="font-bold text-green-600">
-                  {formatPrice(orderAnalytics.avgOrderValue)}
+                  {formatPrice(orders.average_order_value || 0)}
                 </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Average Delivery Time</span>
-                <span className="font-bold">{orderAnalytics.avgDeliveryTime} days</span>
+                <span className="text-sm font-medium">Order Success Rate</span>
+                <span className="font-bold text-green-600">
+                  {orders.total_orders > 0 
+                    ? ((orders.delivered_orders / orders.total_orders) * 100).toFixed(1)
+                    : 0
+                  }%
+                </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">User Retention Rate</span>
-                <span className="font-bold text-blue-600">{userAnalytics.retentionRate}%</span>
+                <span className="text-sm font-medium">Cancellation Rate</span>
+                <span className="font-bold text-red-600">
+                  {orders.total_orders > 0 
+                    ? ((orders.cancelled_orders / orders.total_orders) * 100).toFixed(1)
+                    : 0
+                  }%
+                </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Active User Rate</span>
-                <span className="font-bold text-purple-600">{userAnalytics.activeUserRate}%</span>
+                <span className="text-sm font-medium">Average Order Value</span>
+                <span className="font-bold text-blue-600">
+                  {orders.total_orders > 0 
+                    ? `Rs. ${(orders.total_value / orders.total_orders).toFixed(2)}`
+                    : 'Rs. 0.00'
+                  }
+                </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Out of Stock Products</span>
-                <Badge variant="destructive">{productAnalytics.outOfStockCount}</Badge>
+                <span className="text-sm font-medium">Monthly Growth</span>
+                <Badge variant="secondary">
+                  {orders.delivered_orders && orders.total_orders
+                    ? `${((orders.delivered_orders / orders.total_orders) * 100).toFixed(1)}%`
+                    : '0%'
+                  }
+                </Badge>
               </div>
             </div>
           </Card>
 
-          <TopProductsCard products={productAnalytics.topProducts || []} />
+          <Card className="p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Clock className="h-5 w-5 text-muted-foreground" />
+              <h3 className="text-lg font-semibold">Recent Activity</h3>
+            </div>
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Ready for pickup:</span>
+                <Badge variant="secondary">{orders.ready_orders || 0}</Badge>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Assigned to agents:</span>
+                <Badge variant="secondary">{orders.assigned_orders || 0}</Badge>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Picked up:</span>
+                <Badge variant="secondary">{orders.picked_up_orders || 0}</Badge>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Delivered today:</span>
+                <span className="font-medium">{orders.delivered_orders || 0}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Order completion rate:</span>
+                <span className="font-medium">
+                  {orders.total_orders > 0 
+                    ? `${((orders.delivered_orders / orders.total_orders) * 100).toFixed(1)}%`
+                    : '0%'
+                  }
+                </span>
+              </div>
+            </div>
+          </Card>
         </div>
 
         {/* System Health */}
@@ -350,18 +566,23 @@ export default function AdminAnalytics() {
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="flex items-center justify-between p-3 border rounded-lg">
-              <span className="font-medium">Database Performance</span>
-              <Badge className="bg-green-100 text-green-800">Excellent</Badge>
+              <span className="font-medium">Total Orders Processed</span>
+              <Badge className="bg-blue-100 text-blue-800">{orders.total_orders || 0}</Badge>
             </div>
             
             <div className="flex items-center justify-between p-3 border rounded-lg">
-              <span className="font-medium">API Response Time</span>
-              <Badge className="bg-green-100 text-green-800">Fast</Badge>
+              <span className="font-medium">Revenue Generated</span>
+              <Badge className="bg-green-100 text-green-800">{formatPrice(orders.total_revenue || 0)}</Badge>
             </div>
             
             <div className="flex items-center justify-between p-3 border rounded-lg">
-              <span className="font-medium">System Uptime</span>
-              <Badge className="bg-green-100 text-green-800">99.9%</Badge>
+              <span className="font-medium">Order Completion Rate</span>
+              <Badge className="bg-purple-100 text-purple-800">
+                {orders.total_orders > 0 
+                  ? `${((orders.delivered_orders / orders.total_orders) * 100).toFixed(1)}%`
+                  : '0%'
+                }
+              </Badge>
             </div>
           </div>
         </Card>

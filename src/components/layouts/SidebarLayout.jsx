@@ -39,7 +39,7 @@ import {
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 
-export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
+export function SidebarLayout({ children, role = 'admin', title, subtitle, actions }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState(new Set(['manage'])); // Default expand "manage"
@@ -285,8 +285,13 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle }) {
                 <p className="text-sm text-gray-500 dark:text-gray-400 leading-tight">{subtitle}</p>
               )}
             </div>
-            <div className="w-10"></div>
-            {/* Spacer for balance */}
+            {actions && (
+              <div className="flex items-center gap-2">
+                {actions}
+              </div>
+            )}
+            {!actions && <div className="w-10"></div>}
+            {/* Spacer for balance when no actions */}
           </div>
         </div>
 
