@@ -33,8 +33,30 @@ const unitOptions = [
 ];
 
 const productSchema = z.object({
-  name: z.string().min(2, 'Product name is required'),
   localized_names: z
+    .object({
+      en: z
+        .string()
+        .min(2, 'Product name is required')
+        .nullable()
+        .transform((val) => val ?? ''),
+      si: z
+        .string()
+        .nullable()
+        .transform((val) => val ?? ''),
+      ta: z
+        .string()
+        .nullable()
+        .transform((val) => val ?? ''),
+    })
+    .refine(
+      (data) => data.en && data.en.trim().length >= 2,
+      {
+        message: 'English product name is required',
+        path: ['en']
+      }
+    ),
+  localized_descriptions: z
     .object({
       en: z
         .string()
@@ -206,10 +228,12 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
   useEffect(() => {
     if (open && !product) {
       reset({
-        name: '',
+        localized_names: { en: '', si: '', ta: '' },
+        localized_descriptions: { en: '', si: '', ta: '' },
         price: '',
         category_id: '',
         unit: '',
+        amount_per_unit: '1',
         status: 'active',
         image: null,
         is_seasonal_deal: false,
@@ -245,10 +269,42 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
   }, [product, setValue]);
 
   const onSubmit = async (data) => {
-    console.log('Submitting product form', { data, product });
+    console.log('🚀 Form submission STARTED!', { 
+      timestamp: new Date().toISOString(),
+      data, 
+      product, 
+      user: user?.id,
+      isAddMode: !product,
+      isEditMode: !!(product && product.product_id)
+    });
     setIsSubmitting(true);
     setErrors({});
+    
     try {
+      // Validate required fields for new products
+      if (!product) {
+        if (!data.localized_names?.en?.trim()) {
+          toast.error('Product name is required');
+          setIsSubmitting(false);
+          return;
+        }
+        if (!data.price || parseFloat(data.price) <= 0) {
+          toast.error('Valid price is required');
+          setIsSubmitting(false);
+          return;
+        }
+        if (!data.category_id) {
+          toast.error('Category is required');
+          setIsSubmitting(false);
+          return;
+        }
+        if (!data.unit) {
+          toast.error('Unit is required');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       // Only check for changes in edit mode
       if (product && product.product_id) {
         // Compare all relevant fields using name_json/description_json if present
@@ -277,9 +333,12 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
           return;
         }
       }
+      
       const formData = new FormData();
+      // Add the primary name field (required by backend)
+      formData.append('name', data.localized_names?.en || '');
       formData.append('localized_names', JSON.stringify(data.localized_names));
-      formData.append('localized_descriptions', JSON.stringify(data.localized_descriptions));
+      formData.append('localized_descriptions', JSON.stringify(data.localized_descriptions || { en: '', si: '', ta: '' }));
       formData.append('price', parseFloat(data.price));
       formData.append('category_id', parseInt(data.category_id));
       formData.append('unit', data.unit);
@@ -293,28 +352,42 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
       if ((data.is_seasonal_deal || data.is_flash_deal) && data.discounted_price) {
         formData.append('discounted_price', parseFloat(data.discounted_price));
       }
+      
+      console.log('FormData prepared, making API call...', { 
+        isEdit: !!(product && product.product_id), 
+        farmerId: user?.id,
+        formDataEntries: Array.from(formData.entries())
+      });
+      
       let response;
       if (product && product.product_id) {
         // Edit mode
+        console.log('Calling updateProduct API...');
         response = await farmerService.updateProduct(product.product_id, formData, user?.id);
       } else {
         // Add mode
+        console.log('Calling addProduct API...');
         response = await farmerService.addProduct(formData, user?.id);
       }
-      if (response.success) {
+      
+      console.log('API response received:', response);
+      
+      if (response && response.success) {
         toast.success(product ? 'Product updated successfully!' : 'Product added successfully!');
         reset();
         setSelectedImage(null);
         onOpenChange(false);
         if (onProductAdded) onProductAdded();
       } else {
-        setErrors(response.errors || {});
-        toast.error(
-          response.message || (product ? 'Failed to update product' : 'Failed to add product')
-        );
+        setErrors(response?.errors || {});
+        const errorMessage = response?.message || (product ? 'Failed to update product' : 'Failed to add product');
+        toast.error(errorMessage);
+        console.error('API error:', errorMessage, response);
       }
     } catch (err) {
-      toast.error(err.message || (product ? 'Failed to update product' : 'Failed to add product'));
+      console.error('Form submission error:', err);
+      const errorMessage = err.message || (product ? 'Failed to update product' : 'Failed to add product');
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -332,7 +405,10 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} side={drawerSide}>
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full">
+      <form onSubmit={handleSubmit(onSubmit, (errors) => {
+        console.log('Form validation errors:', errors);
+        toast.error('Please fix form errors before submitting');
+      })} className="flex flex-col h-full">
         <DrawerHeader>
           <h2 className="text-lg font-semibold">{product ? 'Edit Product' : t('addNewProduct')}</h2>
         </DrawerHeader>

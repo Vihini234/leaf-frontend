@@ -168,7 +168,7 @@ export default function OrderHistory() {
                 const orderDate = formatDate(order.placed_at);
                 
                 return (
-                  <Card key={order.id} className="overflow-hidden hover:shadow-lg transition-shadow duration-200">
+                  <Card key={order.id} className="overflow-hidden hover:shadow-lg transition-shadow duration-200 py-0">
                     {/* Order Header */}
                     <div className="p-6 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900">
                       <div className="flex items-center justify-between mb-4">
@@ -192,7 +192,7 @@ export default function OrderHistory() {
                             </div>
                           </div>
                         </div>
-                        
+
                         <Badge className={cn('px-3 py-1 text-sm font-medium border', statusConfig.color)}>
                           {statusConfig.label}
                         </Badge>

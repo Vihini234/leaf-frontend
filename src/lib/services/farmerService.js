@@ -46,11 +46,13 @@ export const farmerService = {
   // Add Farmer Product
   addProduct: async (productData, farmerId) => {
     if (!farmerId) throw new Error('Farmer ID is required');
+    console.log('farmerService.addProduct called with:', { farmerId, productData: productData instanceof FormData ? 'FormData object' : productData });
     const response = await api.post(`/farmer/${farmerId}/products`, productData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
+    console.log('farmerService.addProduct response:', response);
     return response.data;
   },
 
