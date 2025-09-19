@@ -7,7 +7,6 @@ import PaymentProvider from '@/components/PaymentProvider';
 import PaymentForm from '@/components/PaymentForm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -27,9 +26,6 @@ export default function CheckoutPage() {
   const [loadingDeliveryFee, setLoadingDeliveryFee] = useState(false);
   const [districts, setDistricts] = useState([]);
   const [deliveryDetails, setDeliveryDetails] = useState([]);
-
-  // Get delivery fee from cart page if passed
-  const cartDeliveryData = location.state?.cartSummary;
 
   // Autofill address from user on mount and when user changes
   useEffect(() => {
@@ -126,6 +122,21 @@ export default function CheckoutPage() {
   useEffect(() => {
     calculateDeliveryFee();
   }, [calculateDeliveryFee]);
+
+  // Prepare customer data for auto-filling billing address
+  const customerData = user ? {
+    first_name: user.first_name,
+    last_name: user.last_name,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    address: user.address,
+    city: user.city,
+    state: user.state,
+    district_name: districts.find(d => d.id === user.district_id)?.name,
+    postal_code: user.postal_code,
+    zip: user.zip
+  } : null;
 
   // Prepare order data
   const orderData = {
@@ -335,6 +346,7 @@ export default function CheckoutPage() {
                         onPaymentSuccess={handlePaymentSuccess}
                         onPaymentError={handlePaymentError}
                         isProcessing={placing}
+                        customerData={customerData}
                       />
                     </PaymentProvider>
                   ) : (
