@@ -137,7 +137,10 @@ export function AuthForm({ className, ...props }) {
                   bank_account_number: data.bank_account_number || null,
                 };
 
-                const farmerResponse = await farmerService.createFarmDetails(farmerProfileData);
+                console.log('Creating farmer profile for user ID:', user.id);
+                console.log('Farmer profile data:', farmerProfileData);
+
+                const farmerResponse = await farmerService.createFarmDetails(farmerProfileData, user.id);
 
                 if (farmerResponse.success) {
                   console.log('Farmer profile created successfully');
