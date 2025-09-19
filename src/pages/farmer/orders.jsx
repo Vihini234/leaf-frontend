@@ -216,7 +216,6 @@ export default function FarmerOrdersPage() {
             ? { ...o, status: 'ready_for_pickup' } 
             : o
         ));
-        alert('Order marked as ready for pickup successfully!');
       } else {
         throw new Error(result?.message || 'Failed to update order status');
       }
