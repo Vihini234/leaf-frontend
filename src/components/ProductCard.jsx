@@ -76,6 +76,7 @@ export function ProductCard({ product, className, ...props }) {
         image_url: product.image_url,
         brand: product.brand,
         farmer_id: product.farmer_id,
+        farmer_district_id: product.farmer_district_id,
         farmer_name: product.farmer_name || ((product.farmer_first_name && product.farmer_last_name) ? `${product.farmer_first_name} ${product.farmer_last_name}` : undefined),
       });
     } catch (error) {

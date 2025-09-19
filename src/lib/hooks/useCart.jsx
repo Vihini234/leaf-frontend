@@ -124,6 +124,7 @@ export function CartProvider({ children }) {
           image_url: productData?.image_url || null,
           brand: productData?.brand || null,
           farmer_id: productData?.farmer_id || null,
+          farmer_district_id: productData?.farmer_district_id || null,
           farmer_name: productData?.farmer_name || null
         };
         currentItems.push(newItem);

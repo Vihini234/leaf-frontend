@@ -1,20 +1,64 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CartItem } from '@/components/cart/CartItem';
 import { useCart } from '@/lib/hooks/useCart';
+import { useAuth } from '@/lib/hooks/useAuth';
+import { deliveryFeesService } from '@/lib/services';
 import { useTranslation } from 'react-i18next';
 import { useCurrency } from '@/lib/currency';
-import { ArrowLeft, ShoppingBag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
 
 export default function CartPage() {
   const { t } = useTranslation();
   const { formatPrice } = useCurrency();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { cart, clearCart, isLoading, getCartItemCount } = useCart();
   const [isClearing, setIsClearing] = useState(false);
+  const [deliveryFee, setDeliveryFee] = useState(0);
+  const [loadingDeliveryFee, setLoadingDeliveryFee] = useState(false);
+
+  // Calculate delivery fee when cart items or user district changes
+  const calculateDeliveryFee = useCallback(async () => {
+    if (!user?.district_id || !cart.items.length) {
+      setDeliveryFee(0);
+      return;
+    }
+
+    setLoadingDeliveryFee(true);
+    try {
+      // Get unique farmer districts from cart items
+      const farmerDistricts = [...new Set(cart.items.map(item => item.farmer_district_id).filter(Boolean))];
+      
+      if (farmerDistricts.length === 0) {
+        setDeliveryFee(0);
+        return;
+      }
+
+      // Calculate delivery fee from each unique farmer district to user district
+      let totalDeliveryFee = 0;
+      for (const farmerDistrictId of farmerDistricts) {
+        const fee = await deliveryFeesService.getDeliveryFeeBetweenDistricts(farmerDistrictId, user.district_id);
+        if (fee !== null) {
+          totalDeliveryFee += parseFloat(fee);
+        }
+      }
+      
+      setDeliveryFee(totalDeliveryFee);
+    } catch (error) {
+      console.error('Error calculating delivery fee:', error);
+      setDeliveryFee(0);
+    } finally {
+      setLoadingDeliveryFee(false);
+    }
+  }, [user?.district_id, cart.items]);
+
+  useEffect(() => {
+    calculateDeliveryFee();
+  }, [calculateDeliveryFee]);
 
   const handleClearCart = async () => {
     setIsClearing(true);
@@ -192,16 +236,12 @@ export default function CartPage() {
                       </div>
 
                       <div className="flex justify-between items-center py-2">
-                        <span className="text-gray-600 dark:text-gray-400">{t('shipping')}</span>
-                        <span className="font-medium">
-                          {cart.shipping === 0 ? (
-                            <span className="text-green-600 dark:text-green-400 font-semibold">
-                              {t('freeShipping')}
-                            </span>
+                        <span className="text-gray-600 dark:text-gray-400">{t('deliveryFee') || 'Delivery Fee'}</span>
+                        <span className="font-medium text-gray-900 dark:text-gray-100">
+                          {loadingDeliveryFee ? (
+                            <Loader2 className="h-4 w-4 animate-spin inline" />
                           ) : (
-                            <span className="text-gray-900 dark:text-gray-100">
-                              {formatPrice(cart.shipping || 0)}
-                            </span>
+                            formatPrice(deliveryFee)
                           )}
                         </span>
                       </div>
@@ -215,7 +255,7 @@ export default function CartPage() {
                         {t('total')}
                       </span>
                       <span className="text-xl font-bold text-blue-600 dark:text-blue-400">
-                        {formatPrice(cart.total || 0)}
+                        {formatPrice((cart.total || 0) + deliveryFee)}
                       </span>
                     </div>
 
@@ -227,7 +267,7 @@ export default function CartPage() {
                         size="lg"
                         disabled={!cart.items.length}
                       >
-                        {t('placeOrder') || 'Place Order'}
+                        {t('proceedToCheckout') || 'Proceed to Checkout'}
                       </Button>
 
                       <Button
