@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 export default function CheckoutPage() {
@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   const { cart, clearCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [address, setAddress] = useState('');
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
@@ -26,6 +27,9 @@ export default function CheckoutPage() {
   const [loadingDeliveryFee, setLoadingDeliveryFee] = useState(false);
   const [districts, setDistricts] = useState([]);
   const [deliveryDetails, setDeliveryDetails] = useState([]);
+
+  // Get delivery fee from cart page if passed
+  const cartDeliveryData = location.state?.cartSummary;
 
   // Autofill address from user on mount and when user changes
   useEffect(() => {
@@ -50,8 +54,11 @@ export default function CheckoutPage() {
   // Calculate delivery fee when cart items or user district changes
   const calculateDeliveryFee = useCallback(async () => {
     if (!user?.district_id || !cart.items.length || !districts.length) {
-      setDeliveryFee(0);
+      // Use delivery fee from cart page if available
+      const fallbackFee = location.state?.calculatedDeliveryFee || 0;
+      setDeliveryFee(fallbackFee);
       setDeliveryDetails([]);
+      console.log('Using fallback delivery fee from cart page:', fallbackFee);
       return;
     }
 
@@ -60,9 +67,21 @@ export default function CheckoutPage() {
       // Get unique farmer districts from cart items
       const farmerDistricts = [...new Set(cart.items.map(item => item.farmer_district_id).filter(Boolean))];
       
+      console.log('Checkout: Calculating delivery fee for farmer districts:', {
+        farmerDistricts,
+        userDistrictId: user.district_id,
+        cartItems: cart.items.map(item => ({ 
+          name: item.name, 
+          farmer_district_id: item.farmer_district_id,
+          farmer_name: item.farmer_name 
+        }))
+      });
+      
       if (farmerDistricts.length === 0) {
-        setDeliveryFee(0);
+        const fallbackFee = location.state?.calculatedDeliveryFee || 0;
+        setDeliveryFee(fallbackFee);
         setDeliveryDetails([]);
+        console.warn('Checkout: No farmer districts found, using fallback fee:', fallbackFee);
         return;
       }
 
@@ -74,6 +93,7 @@ export default function CheckoutPage() {
         const fee = await deliveryFeesService.getDeliveryFeeBetweenDistricts(farmerDistrictId, user.district_id);
         if (fee !== null) {
           totalDeliveryFee += parseFloat(fee);
+          console.log(`Checkout: Delivery fee from district ${farmerDistrictId} to ${user.district_id}: Rs. ${fee}`);
           
           // Find district names
           const fromDistrict = districts.find(d => d.id === farmerDistrictId);
@@ -86,11 +106,14 @@ export default function CheckoutPage() {
             toDistrictName: toDistrict?.name || 'Unknown',
             fee: parseFloat(fee)
           });
+        } else {
+          console.warn(`Checkout: No delivery fee found for route: ${farmerDistrictId} -> ${user.district_id}`);
         }
       }
       
       setDeliveryFee(totalDeliveryFee);
       setDeliveryDetails(details);
+      console.log('Checkout: Total delivery fee calculated:', totalDeliveryFee);
     } catch (error) {
       console.error('Error calculating delivery fee:', error);
       setDeliveryFee(0);
@@ -98,7 +121,7 @@ export default function CheckoutPage() {
     } finally {
       setLoadingDeliveryFee(false);
     }
-  }, [user?.district_id, cart.items, districts]);
+  }, [user?.district_id, cart.items, districts, location.state?.calculatedDeliveryFee]);
 
   useEffect(() => {
     calculateDeliveryFee();

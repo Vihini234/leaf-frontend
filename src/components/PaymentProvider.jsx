@@ -15,21 +15,33 @@ export function PaymentProvider({
   onPaymentError,
   children 
 }) {
-  const [clientSecret, setClientSecret] = useState('');
+  const [paymentData, setPaymentData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Validate order data first
+    if (!orderData || !orderData.total_amount) {
+      setError('Invalid order data');
+      setLoading(false);
+      return;
+    }
+
     // Create payment intent when component mounts
     const createPaymentIntent = async () => {
       try {
         setLoading(true);
         setError(null);
 
+        console.log('Creating payment intent for order:', orderData);
         const response = await paymentService.createPaymentIntent(orderData);
         
-        if (response.success) {
-          setClientSecret(response.client_secret);
+        if (response.success && response.client_secret) {
+          // Set all payment data at once to avoid re-renders
+          setPaymentData({
+            clientSecret: response.client_secret,
+            amount: orderData.total_amount
+          });
         } else {
           throw new Error(response.message || 'Failed to initialize payment');
         }
@@ -41,29 +53,10 @@ export function PaymentProvider({
       }
     };
 
-    if (orderData && orderData.total_amount) {
-      createPaymentIntent();
-    }
-  }, [orderData]);
+    createPaymentIntent();
+  }, [orderData]); // Re-run when orderData changes
 
-  const options = {
-    clientSecret,
-    appearance: {
-      theme: 'stripe',
-      variables: {
-        colorPrimary: '#0570de',
-        colorBackground: '#ffffff',
-        colorText: '#30313d',
-        colorDanger: '#df1b41',
-        fontFamily: 'Inter, system-ui, sans-serif',
-        spacingUnit: '4px',
-        borderRadius: '6px',
-      },
-    },
-    loader: 'auto',
-  };
-
-  // Show loading state
+  // Don't render Elements until we have stable payment data
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -75,7 +68,6 @@ export function PaymentProvider({
     );
   }
 
-  // Show error state
   if (error) {
     return (
       <Alert variant="destructive">
@@ -95,6 +87,17 @@ export function PaymentProvider({
     );
   }
 
+  if (!paymentData?.clientSecret) {
+    return (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>
+          Payment could not be initialized. Please try again.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   // Check if payments are enabled
   if (!paymentService.isPaymentEnabled()) {
     return (
@@ -107,11 +110,28 @@ export function PaymentProvider({
     );
   }
 
+  const options = {
+    clientSecret: paymentData.clientSecret,
+    appearance: {
+      theme: 'stripe',
+      variables: {
+        colorPrimary: '#0570de',
+        colorBackground: '#ffffff',
+        colorText: '#30313d',
+        colorDanger: '#df1b41',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        spacingUnit: '4px',
+        borderRadius: '6px',
+      },
+    },
+    loader: 'auto',
+  };
+
   return (
     <Elements options={options} stripe={stripePromise}>
       {children || (
         <PaymentForm
-          amount={orderData.total_amount}
+          amount={paymentData.amount}
           onPaymentSuccess={onPaymentSuccess}
           onPaymentError={onPaymentError}
         />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useStripe, useElements, PaymentElement, AddressElement } from '@stripe/react-stripe-js';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -17,12 +17,20 @@ export function PaymentForm({
   const elements = useElements();
   const [error, setError] = useState(null);
   const [processing, setProcessing] = useState(false);
+  const [elementsReady, setElementsReady] = useState(false);
+
+  // Track when Elements are ready to prevent early submissions
+  useEffect(() => {
+    if (stripe && elements) {
+      setElementsReady(true);
+    }
+  }, [stripe, elements]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!stripe || !elements) {
-      setError('Stripe not loaded properly. Please refresh and try again.');
+    if (!stripe || !elements || !elementsReady) {
+      setError('Payment system is still loading. Please wait a moment and try again.');
       return;
     }
 
@@ -64,7 +72,7 @@ export function PaymentForm({
     }
   };
 
-  const isSubmitDisabled = !stripe || !elements || processing || isProcessing || disabled;
+  const isSubmitDisabled = !stripe || !elements || !elementsReady || processing || isProcessing || disabled;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -81,6 +89,13 @@ export function PaymentForm({
               options={{
                 layout: 'tabs',
                 paymentMethodOrder: ['card', 'google_pay', 'apple_pay']
+              }}
+              onReady={() => {
+                console.log('PaymentElement ready');
+              }}
+              onLoadError={(error) => {
+                console.error('PaymentElement load error:', error);
+                setError('Failed to load payment form. Please refresh and try again.');
               }}
             />
           </div>
@@ -99,6 +114,13 @@ export function PaymentForm({
                 autocomplete: {
                   mode: 'disabled', // Disable autocomplete for testing
                 }
+              }}
+              onReady={() => {
+                console.log('AddressElement ready');
+              }}
+              onLoadError={(error) => {
+                console.error('AddressElement load error:', error);
+                setError('Failed to load address form. Please refresh and try again.');
               }}
             />
           </div>

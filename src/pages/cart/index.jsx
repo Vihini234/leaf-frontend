@@ -25,6 +25,10 @@ export default function CartPage() {
   const calculateDeliveryFee = useCallback(async () => {
     if (!user?.district_id || !cart.items.length) {
       setDeliveryFee(0);
+      console.log('No delivery fee calculated: missing user district or empty cart', {
+        userDistrictId: user?.district_id,
+        cartItemsLength: cart.items.length
+      });
       return;
     }
 
@@ -33,8 +37,19 @@ export default function CartPage() {
       // Get unique farmer districts from cart items
       const farmerDistricts = [...new Set(cart.items.map(item => item.farmer_district_id).filter(Boolean))];
       
+      console.log('Calculating delivery fee for farmer districts:', {
+        farmerDistricts,
+        userDistrictId: user.district_id,
+        cartItems: cart.items.map(item => ({ 
+          name: item.name, 
+          farmer_district_id: item.farmer_district_id,
+          farmer_name: item.farmer_name 
+        }))
+      });
+      
       if (farmerDistricts.length === 0) {
         setDeliveryFee(0);
+        console.warn('No farmer districts found in cart items');
         return;
       }
 
@@ -44,10 +59,14 @@ export default function CartPage() {
         const fee = await deliveryFeesService.getDeliveryFeeBetweenDistricts(farmerDistrictId, user.district_id);
         if (fee !== null) {
           totalDeliveryFee += parseFloat(fee);
+          console.log(`Delivery fee from district ${farmerDistrictId} to ${user.district_id}: Rs. ${fee}`);
+        } else {
+          console.warn(`No delivery fee found for route: ${farmerDistrictId} -> ${user.district_id}`);
         }
       }
       
       setDeliveryFee(totalDeliveryFee);
+      console.log('Total delivery fee calculated:', totalDeliveryFee);
     } catch (error) {
       console.error('Error calculating delivery fee:', error);
       setDeliveryFee(0);
@@ -76,10 +95,26 @@ export default function CartPage() {
   };
 
   const handleCheckout = () => {
-    // TODO: Implement checkout functionality
-    console.log('Proceeding to checkout with cart:', cart);
+    console.log('Proceeding to checkout with cart:', {
+      cart,
+      deliveryFee,
+      totalWithDelivery: (cart.total || 0) + deliveryFee
+    });
+    
     if (cart && cart.items.length > 0) {
-      navigate('/cart/checkout');
+      // Pass delivery fee information to checkout page via state
+      navigate('/cart/checkout', {
+        state: {
+          calculatedDeliveryFee: deliveryFee,
+          cartSummary: {
+            subtotal: cart.subtotal,
+            tax: cart.tax,
+            total: cart.total,
+            deliveryFee: deliveryFee,
+            grandTotal: (cart.total || 0) + deliveryFee
+          }
+        }
+      });
     }
   };
 
