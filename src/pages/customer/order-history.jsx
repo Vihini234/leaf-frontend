@@ -7,6 +7,9 @@ import { orderService } from '@/lib/services';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import { 
   Loader2, 
   PackageOpen, 
@@ -17,7 +20,9 @@ import {
   Package,
   Receipt,
   ArrowRight,
-  Eye
+  Eye,
+  X,
+  RefreshCw
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
@@ -29,6 +34,9 @@ export default function OrderHistory() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancelDialog, setCancelDialog] = useState({ open: false, order: null });
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     async function fetchOrders() {
@@ -62,16 +70,40 @@ export default function OrderHistory() {
         label: 'Confirmed',
         description: 'Order confirmed and preparing'
       },
+      ready_for_pickup: {
+        color: 'bg-blue-50 text-blue-700 border-blue-200',
+        icon: Package,
+        label: 'Ready for Pickup',
+        description: 'Order is ready for pickup'
+      },
+      assigned: {
+        color: 'bg-purple-50 text-purple-700 border-purple-200',
+        icon: Truck,
+        label: 'Assigned',
+        description: 'Assigned to delivery agent'
+      },
       processing: {
         color: 'bg-purple-50 text-purple-700 border-purple-200',
         icon: Package,
         label: 'Processing',
         description: 'Order is being prepared'
       },
+      picked_up: {
+        color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        icon: Truck,
+        label: 'Picked Up',
+        description: 'Order has been picked up'
+      },
       shipped: {
         color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
         icon: Truck,
         label: 'Shipped',
+        description: 'Order is on the way'
+      },
+      in_transit: {
+        color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        icon: Truck,
+        label: 'In Transit',
         description: 'Order is on the way'
       },
       delivered: {
@@ -82,7 +114,7 @@ export default function OrderHistory() {
       },
       cancelled: {
         color: 'bg-red-50 text-red-700 border-red-200',
-        icon: Clock,
+        icon: X,
         label: 'Cancelled',
         description: 'Order was cancelled'
       }
@@ -107,6 +139,45 @@ export default function OrderHistory() {
 
   const handleViewOrder = (orderId) => {
     navigate(`/customer/orders/${orderId}`);
+  };
+
+  const handleCancelOrder = (order) => {
+    setCancelDialog({ open: true, order });
+    setCancelReason('');
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!cancelDialog.order) return;
+    
+    setCancelling(true);
+    try {
+      const result = await orderService.cancelOrderByCustomer(cancelDialog.order.id, cancelReason);
+      
+      if (result.success) {
+        // Update the order in the list
+        setOrders(prevOrders => 
+          prevOrders.map(order => 
+            order.id === cancelDialog.order.id 
+              ? { ...order, status: 'cancelled', ...result.data }
+              : order
+          )
+        );
+        setCancelDialog({ open: false, order: null });
+        setCancelReason('');
+      } else {
+        alert(result.message || 'Failed to cancel order');
+      }
+    } catch (err) {
+      console.error('Cancel order error:', err);
+      alert('Failed to cancel order. Please try again.');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleCancelDialogClose = () => {
+    setCancelDialog({ open: false, order: null });
+    setCancelReason('');
   };
 
   return (
@@ -227,17 +298,60 @@ export default function OrderHistory() {
                         )}
                       </div>
 
-                      {/* View Details Button */}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full mt-2"
-                        onClick={() => handleViewOrder(order.id)}
-                      >
-                        <Eye className="h-4 w-4 mr-2" />
-                        {t('viewOrderDetails') || 'View Order Details'}
-                        <ArrowRight className="h-4 w-4 ml-2" />
-                      </Button>
+                      {/* Action Buttons */}
+                      <div className="flex gap-3 mt-4">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => handleViewOrder(order.id)}
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          {t('viewOrderDetails') || 'View Details'}
+                          <ArrowRight className="h-4 w-4 ml-2" />
+                        </Button>
+                        
+                        {/* Cancel Button - only show if order can be cancelled */}
+                        {(() => {
+                          const cancellationCheck = orderService.canCancelOrder(order);
+                          if (cancellationCheck.canCancel) {
+                            return (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
+                                onClick={() => handleCancelOrder(order)}
+                              >
+                                <X className="h-4 w-4 mr-2" />
+                                {t('cancelOrder') || 'Cancel'}
+                              </Button>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </div>
+                      
+                      {/* Refund Info for Cancelled Orders */}
+                      {order.status === 'cancelled' && order.refund_status && (
+                        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                          <div className="flex items-center gap-2 text-sm">
+                            <RefreshCw className="h-4 w-4 text-red-600" />
+                            <span className="font-medium text-red-800">
+                              {orderService.getRefundStatusText(order.refund_status)}
+                            </span>
+                            {order.refund_amount && (
+                              <span className="text-red-700">
+                                - Rs. {order.refund_amount}
+                              </span>
+                            )}
+                          </div>
+                          {order.cancellation_reason && (
+                            <p className="text-red-700 text-sm mt-1">
+                              Reason: {order.cancellation_reason}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </Card>
                 );
@@ -246,6 +360,70 @@ export default function OrderHistory() {
           )}
         </div>
       )}
+
+      {/* Cancel Order Dialog */}
+      <Dialog open={cancelDialog.open} onOpenChange={handleCancelDialogClose}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <X className="h-5 w-5 text-red-600" />
+              {t('cancelOrder') || 'Cancel Order'}
+            </DialogTitle>
+            <DialogDescription>
+              {t('cancelOrderConfirmation') || 'Are you sure you want to cancel this order? This action cannot be undone.'}
+              {cancelDialog.order?.payment_status === 'paid' && (
+                <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-blue-800 text-sm">
+                    {t('refundInfo') || 'A refund will be processed to your original payment method within 5-10 business days.'}
+                  </p>
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="cancelReason">
+                {t('cancellationReason') || 'Reason for cancellation (optional)'}
+              </Label>
+              <Textarea
+                id="cancelReason"
+                placeholder={t('cancellationReasonPlaceholder') || 'Please let us know why you\'re cancelling...'}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={handleCancelDialogClose}
+              disabled={cancelling}
+            >
+              {t('keepOrder') || 'Keep Order'}
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleCancelConfirm}
+              disabled={cancelling}
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  {t('cancelling') || 'Cancelling...'}
+                </>
+              ) : (
+                <>
+                  <X className="h-4 w-4 mr-2" />
+                  {t('confirmCancel') || 'Yes, Cancel Order'}
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </TopNavLayout>
   );
 }

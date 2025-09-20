@@ -95,6 +95,88 @@ const orderService = {
     });
     return response.data;
   },
+
+  // Customer methods
+  // Cancel order by customer - PUT /api/orders/{id}/cancel-by-customer
+  async cancelOrderByCustomer(orderId, reason = '') {
+    try {
+      const response = await api.put(`/orders/${orderId}/cancel-by-customer`, {
+        reason: reason || 'Cancelled by customer'
+      });
+      return {
+        success: true,
+        data: response.data.data,
+        message: response.data.message || 'Order cancelled successfully'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Failed to cancel order',
+        error: error.response?.data
+      };
+    }
+  },
+
+  // Check if order can be cancelled
+  canCancelOrder(order) {
+    if (!order) return { canCancel: false, reason: 'Order not found' };
+    
+    const cancellableStatuses = ['pending', 'ready_for_pickup', 'assigned'];
+    
+    if (order.status === 'cancelled') {
+      return { canCancel: false, reason: 'Order is already cancelled' };
+    }
+    
+    if (order.status === 'delivered') {
+      return { canCancel: false, reason: 'Order has already been delivered' };
+    }
+    
+    if (order.status === 'picked_up') {
+      return { canCancel: false, reason: 'Order has been picked up and is in transit' };
+    }
+    
+    if (order.status === 'in_transit') {
+      return { canCancel: false, reason: 'Order is currently in transit' };
+    }
+    
+    if (!cancellableStatuses.includes(order.status)) {
+      return { canCancel: false, reason: 'Order cannot be cancelled in current status' };
+    }
+    
+    return { canCancel: true, reason: null };
+  },
+
+  // Get refund status display text
+  getRefundStatusText(refundStatus) {
+    const statusMap = {
+      'pending': 'Refund Pending',
+      'processed': 'Refund Processed',
+      'failed': 'Refund Failed',
+      'cancelled': 'Refund Cancelled'
+    };
+    return statusMap[refundStatus] || 'Unknown Status';
+  },
+
+  // Get order status display text with cancellation info
+  getOrderStatusText(order) {
+    const statusMap = {
+      'pending': 'Pending',
+      'ready_for_pickup': 'Ready for Pickup',
+      'assigned': 'Assigned to Delivery Agent',
+      'picked_up': 'Picked Up',
+      'in_transit': 'In Transit',
+      'delivered': 'Delivered',
+      'cancelled': 'Cancelled'
+    };
+    
+    let statusText = statusMap[order.status] || order.status;
+    
+    if (order.status === 'cancelled' && order.refund_status) {
+      statusText += ` (${this.getRefundStatusText(order.refund_status)})`;
+    }
+    
+    return statusText;
+  },
 };
 
 export default orderService;
