@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { LangSelector } from '@/components/lang-selector';
 import { DarkModeSwitcher } from '@/components/dark-mode-switcher';
 import { TopNavAccessibilityControls } from '@/components/topnav-accessibility-controls';
@@ -15,6 +16,8 @@ import { CartIcon } from '@/components/cart/CartIcon';
 import { useAuth } from '@/lib/hooks/useAuth';
 import productService from '@/lib/services/productService';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils';
+import { debounce } from 'lodash';
 import Logo from '@/assets/logo.png';
 import { Menu, Search, LogOut, User, ArrowRight, ChevronRight, Home, Settings } from 'lucide-react';
 // CategoryPopoverMenu: fetches categories and renders popover with submenus if needed
@@ -99,10 +102,6 @@ function CategoryPopoverMenu({ navigate, t }) {
     </Popover>
   );
 }
-import { cn } from '@/lib/utils';
-import { debounce } from 'lodash';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-
 
 // Multilevel Popover Submenu helpers
 function PopoverSubMenu({ label, children }) {

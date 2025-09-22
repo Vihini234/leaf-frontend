@@ -25,6 +25,10 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
+  DollarSign,
+  RefreshCcw,
+  PieChart,
+  CreditCard,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,7 +46,7 @@ import {
 export function SidebarLayout({ children, role = 'admin', title, subtitle, actions }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
-  const [expandedMenus, setExpandedMenus] = useState(new Set(['manage'])); // Default expand "manage"
+  const [expandedMenus, setExpandedMenus] = useState(new Set(['manage', 'payments'])); // Default expand "manage" and "payments"
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -75,6 +79,16 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
           { icon: Flag, label: 'Localization', href: '/admin/localization' },
         ],
       },
+      {
+        icon: CreditCard,
+        label: 'Payments',
+        key: 'payments',
+        isNested: true,
+        children: [
+          { icon: RefreshCcw, label: 'Refund Management', href: '/admin/refunds' },
+          { icon: PieChart, label: 'Payment Analytics', href: '/admin/payment-analytics' },
+        ],
+      },
       { icon: BarChart3, label: 'Analytics', href: '/admin/analytics' },
       { icon: Settings, label: 'Settings', href: '/admin/settings' },
     ],
@@ -83,6 +97,7 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
       { icon: Tractor, label: t('farmDetails'), href: '/farmer/farm-details' },
       { icon: Package, label: t('myProducts'), href: '/farmer/products', disabled: false },
       { icon: ShoppingBag, label: 'Orders', href: '/farmer/orders', disabled: false },
+      { icon: DollarSign, label: 'My Payouts', href: '/farmer/payouts', disabled: false },
       { icon: BarChart3, label: 'Analytics', href: '/farmer/analytics', disabled: true },
       { icon: Settings, label: t('profile'), href: '/profile' },
     ],

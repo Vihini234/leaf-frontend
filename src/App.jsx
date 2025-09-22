@@ -85,12 +85,27 @@ const App = () => {
                     {React.createElement(React.lazy(() => import('./pages/admin/delivery-fees.jsx')))}
                   </React.Suspense>
                 } />
+                <Route path="/admin/refunds" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/refunds.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/admin/payment-analytics" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/admin/payment-analytics.jsx')))}
+                  </React.Suspense>
+                } />
                 <Route path="/farmer" element={<FarmerHome />} />
                 <Route path="/farmer/farm-details" element={<FarmDetails />} />
                 <Route path="/farmer/products" element={<FarmerProducts />} />
                 <Route path="/farmer/orders" element={
                   <React.Suspense fallback={<div>Loading...</div>}>
                     {React.createElement(React.lazy(() => import('./pages/farmer/orders.jsx')))}
+                  </React.Suspense>
+                } />
+                <Route path="/farmer/payouts" element={
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    {React.createElement(React.lazy(() => import('./pages/farmer/payouts.jsx')))}
                   </React.Suspense>
                 } />
                 <Route path="/delivery-agent" element={<DeliveryAgentHome />} />

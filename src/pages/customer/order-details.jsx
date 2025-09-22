@@ -30,6 +30,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import TopNavLayout from '@/components/layouts/TopNavLayout';
 import InlineReview from '@/components/InlineReview';
+import OrderCancellationDialog from '@/components/customer/OrderCancellationDialog';
 import { cn } from '@/lib/utils';
 
 export default function OrderDetails() {
@@ -44,6 +45,7 @@ export default function OrderDetails() {
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [editingReviews, setEditingReviews] = useState({});
   const [deletingReviews, setDeletingReviews] = useState({});
+  const [showCancellationDialog, setShowCancellationDialog] = useState(false);
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
@@ -180,6 +182,18 @@ export default function OrderDetails() {
     }
   };
 
+  const handleCancellationSuccess = async (cancellationData) => {
+    // Refresh order details after successful cancellation
+    try {
+      const orderRes = await orderService.getOrder(orderId);
+      if (orderRes?.data?.success) {
+        setOrder(orderRes.data.data);
+      }
+    } catch (error) {
+      console.error('Failed to refresh order after cancellation:', error);
+    }
+  };
+
   const renderStars = (rating) => {
     return (
       <div className="flex items-center gap-1">
@@ -309,10 +323,24 @@ export default function OrderDetails() {
               </p>
             </div>
             
-            <Badge className={cn('px-4 py-2 text-lg font-medium border', statusConfig.color)}>
-              <StatusIcon className="h-5 w-5 mr-2" />
-              {statusConfig.label}
-            </Badge>
+            <div className="flex items-center space-x-3">
+              <Badge className={cn('px-4 py-2 text-lg font-medium border', statusConfig.color)}>
+                <StatusIcon className="h-5 w-5 mr-2" />
+                {statusConfig.label}
+              </Badge>
+              
+              {/* Cancel Order Button - only show for cancellable orders */}
+              {order.status && ['pending', 'ready_for_pickup', 'assigned'].includes(order.status) && (
+                <Button 
+                  variant="destructive" 
+                  onClick={() => setShowCancellationDialog(true)}
+                  size="sm"
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Cancel Order
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -612,6 +640,14 @@ export default function OrderDetails() {
           </div>
         </div>
       </div>
+      
+      {/* Order Cancellation Dialog */}
+      <OrderCancellationDialog
+        isOpen={showCancellationDialog}
+        onClose={() => setShowCancellationDialog(false)}
+        order={order}
+        onCancellationSuccess={handleCancellationSuccess}
+      />
     </TopNavLayout>
   );
 }

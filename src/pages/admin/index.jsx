@@ -1,7 +1,7 @@
 import { SidebarLayout } from '@/components/layouts/SidebarLayout';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Users, Package, ShoppingBag, Settings, Flag, ArrowRight } from 'lucide-react';
+import { BarChart3, Users, Package, ShoppingBag, Settings, Flag, ArrowRight, CreditCard, RefreshCcw } from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
 import { useNavigate } from 'react-router-dom';
 
@@ -22,6 +22,20 @@ export default function AdminHome() {
       description: 'Manage orders, delivery assignments and agents',
       icon: ShoppingBag,
       href: '/admin/orders',
+      enabled: true
+    },
+    {
+      title: 'Refund Management',
+      description: 'Track and manage order refunds and cancellation fees',
+      icon: RefreshCcw,
+      href: '/admin/refunds',
+      enabled: true
+    },
+    {
+      title: 'Payment Analytics',
+      description: 'View financial insights and payment performance metrics',
+      icon: CreditCard,
+      href: '/admin/payment-analytics',
       enabled: true
     },
     {

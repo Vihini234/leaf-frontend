@@ -4,23 +4,26 @@ import { Button } from '@/components/ui/button';
 import { PlusCircle, Boxes, BarChart2, DollarSign, Users } from 'lucide-react';
 import AddEditProduct from '@/components/farmer/AddEditProduct';
 import { ProductCatalog } from '@/components/ProductCatalog';
-import { Calendar, Package, ShoppingBag, TrendingUp } from 'lucide-react';
+import { Calendar, Package, ShoppingBag, TrendingUp, CreditCard } from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useEffect, useState } from 'react';
 import { farmerService } from '@/lib/services';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { useCallback } from 'react';
 
 export default function FarmerHome() {
   const { t } = useTranslation();
   const { formatPrice } = useCurrency();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showAddProduct, setShowAddProduct] = useState(false);
 
-  const fetchStats = () => {
+  const fetchStats = useCallback(() => {
     if (user?.id) {
       setLoading(true);
       farmerService.getFarmerStats(user.id)
@@ -34,11 +37,11 @@ export default function FarmerHome() {
         .catch((err) => setError(err.message || 'Failed to fetch stats'))
         .finally(() => setLoading(false));
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     fetchStats();
-  }, [user]);
+  }, [user, fetchStats]);
 
   const statCards = stats ? [
     { title: t('totalProducts'), value: stats.total_products, icon: Package, change: '' },
@@ -120,11 +123,12 @@ export default function FarmerHome() {
             </Card>
             <Card
               className="flex flex-col items-center justify-center p-6 cursor-pointer hover:bg-primary/10 transition"
+              onClick={() => navigate('/farmer/payouts')}
               role="button"
               tabIndex={0}
             >
               <DollarSign className="h-8 w-8 text-primary mb-2" />
-              <span className="font-semibold">Request Payment</span>
+              <span className="font-semibold">My Payouts</span>
             </Card>
           </div>
 
