@@ -195,116 +195,17 @@ export const paymentService = {
       return response.data;
     } catch (error) {
       console.error('Error getting my payouts:', error);
-      // Return mock data for development
-      return {
-        success: true,
-        data: []
-      };
+      throw error;
     }
   },
 
-  // Mock API methods for development (until backend is implemented)
-  async getRefunds(filters = {}) {
-    // Mock data for development
-    console.log('Getting refunds with filters:', filters);
-    return {
-      success: true,
-      data: []
-    };
-  },
-
-  async getRefundStats() {
-    // Mock data for development
-    return {
-      success: true,
-      data: {
-        total_refunds: 0,
-        total_amount: 0,
-        pending_refunds: 0,
-        processed_refunds: 0
-      }
-    };
-  },
-
-  async getPaymentAnalytics(filters = {}) {
-    // Mock data for development
-    console.log('Getting payment analytics with filters:', filters);
-    return {
-      success: true,
-      data: {
-        totalRevenue: 125000,
-        revenueGrowth: 12.5,
-        totalRefunds: 8500,
-        refundCount: 15,
-        successRate: 94.2,
-        successfulPayments: 942,
-        totalPayments: 1000,
-        avgOrderValue: 125,
-        totalOrders: 1000,
-        revenueTimeline: [
-          { date: '2025-09-01', revenue: 15000, refunds: 500 },
-          { date: '2025-09-08', revenue: 18000, refunds: 800 },
-          { date: '2025-09-15', revenue: 22000, refunds: 1200 },
-          { date: '2025-09-22', revenue: 19000, refunds: 700 }
-        ],
-        refundReasons: [
-          { name: 'Quality Issues', value: 35 },
-          { name: 'Late Delivery', value: 25 },
-          { name: 'Changed Mind', value: 20 },
-          { name: 'Wrong Item', value: 15 },
-          { name: 'Other', value: 5 }
-        ],
-        cancellationFees: [
-          { timeFrame: 'Week 1', fees: 2500 },
-          { timeFrame: 'Week 2', fees: 3200 },
-          { timeFrame: 'Week 3', fees: 2800 },
-          { timeFrame: 'Week 4', fees: 3100 }
-        ],
-        paymentMethods: [
-          { method: 'Credit Card', count: 450, amount: 67500 },
-          { method: 'Debit Card', count: 350, amount: 43750 },
-          { method: 'Digital Wallet', count: 150, amount: 18750 },
-          { method: 'Bank Transfer', count: 50, amount: 6250 }
-        ],
-        categoryRevenue: [
-          { name: 'Vegetables', revenue: 45000 },
-          { name: 'Fruits', revenue: 35000 },
-          { name: 'Dairy', revenue: 25000 },
-          { name: 'Grains', revenue: 20000 }
-        ],
-        farmerPayouts: [
-          { farmer: 'Farmer A', totalPayout: 12000, cancellationCompensation: 2400 },
-          { farmer: 'Farmer B', totalPayout: 15000, cancellationCompensation: 1800 },
-          { farmer: 'Farmer C', totalPayout: 8500, cancellationCompensation: 1200 },
-          { farmer: 'Farmer D', totalPayout: 11000, cancellationCompensation: 2000 }
-        ],
-        failedPayments: 58,
-        avgProcessingTime: 2.3,
-        refundRate: 1.5,
-        avgRefundAmount: 567,
-        avgRefundProcessingTime: 4.2,
-        totalFeesCollected: 12500,
-        totalFarmerCompensation: 7400,
-        platformRevenue: 5100
-      }
-    };
-  },
-
-  async getFarmerPayoutStats(farmerId) {
+  async getFarmerPayoutStats() {
     try {
       const response = await api.get('/farmer/payments/stats');
       return response.data;
     } catch (error) {
       console.error('Error getting farmer payout stats:', error);
-      // Return mock data for development
-      return {
-        total_earnings: 25000,
-        monthly_earnings: 8500,
-        monthly_growth: 15.2,
-        pending_amount: 1200,
-        pending_count: 3,
-        cancellation_compensation: 3500
-      };
+      throw error;
     }
   }
 };

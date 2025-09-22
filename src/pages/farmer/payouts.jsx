@@ -71,13 +71,13 @@ export default function FarmerPayoutsDashboard() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const response = await paymentService.getFarmerPayoutStats(user.id);
+      const response = await paymentService.getFarmerPayoutStats();
       setStats(response || null);
     } catch (error) {
       console.error('Error fetching payout stats:', error);
       setStats(null);
     }
-  }, [user.id]);
+  }, []);
 
   const getStatusBadge = (status) => {
     const statusConfig = {
@@ -375,18 +375,18 @@ export default function FarmerPayoutsDashboard() {
                       {payouts.filter(p => p.type === 'cancellation_compensation').map((payout) => (
                         <TableRow key={payout.id}>
                           <TableCell>{formatDate(payout.created_at)}</TableCell>
-                          <TableCell className="font-medium">#${payout.order_id}</TableCell>
-                          <TableCell>{formatPrice(payout.original_order_amount)}</TableCell>
+                          <TableCell className="font-medium">{payout.order_id ? `#${payout.order_id}` : '-'}</TableCell>
+                          <TableCell>{formatPrice(payout.original_order_amount || 0)}</TableCell>
                           <TableCell className="font-medium text-green-600">{formatPrice(payout.amount)}</TableCell>
                           <TableCell>{getStatusBadge(payout.status)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <span className="font-medium">
-                                {payout.hours_after_order}h after order
+                                {payout.hours_after_order ? `${payout.hours_after_order}h after order` : 'Late cancellation'}
                               </span>
                               <br />
                               <span className="text-gray-500">
-                                Late cancellation
+                                {payout.hours_after_order ? 'Late cancellation' : 'Cancellation compensation'}
                               </span>
                             </div>
                           </TableCell>
@@ -414,7 +414,7 @@ export default function FarmerPayoutsDashboard() {
                     {payouts.filter(p => p.type === 'regular').map((payout) => (
                       <TableRow key={payout.id}>
                         <TableCell>{formatDate(payout.created_at)}</TableCell>
-                        <TableCell className="font-medium">#${payout.order_id}</TableCell>
+                        <TableCell className="font-medium">{payout.order_id ? `#${payout.order_id}` : '-'}</TableCell>
                         <TableCell>
                           <div className="text-sm">
                             {payout.product_names || 'Various products'}

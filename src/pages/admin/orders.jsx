@@ -15,7 +15,9 @@ import {
   XCircle,
   UserX,
   UserPlus,
-  ShoppingBag
+  ShoppingBag,
+  AlertTriangle,
+  Zap
 } from 'lucide-react';
 import { SidebarLayout } from '@/components/layouts/SidebarLayout';
 import { Card } from '@/components/ui/card';
@@ -657,6 +659,11 @@ export default function AdminOrdersPage() {
   const [showReassignDialog, setShowReassignDialog] = useState(false);
   const [selectedOrderForAssign, setSelectedOrderForAssign] = useState(null);
 
+  // Auto-cancellation state
+  const [expiredOrders, setExpiredOrders] = useState([]);
+  const [isAutoCancelLoading, setIsAutoCancelLoading] = useState(false);
+  const [showExpiredOrders, setShowExpiredOrders] = useState(false);
+
   const loadOrders = async () => {
     try {
       setLoading(true);
@@ -691,8 +698,37 @@ export default function AdminOrdersPage() {
     }
   };
 
+  // Load expired orders
+  const loadExpiredOrders = async () => {
+    try {
+      const response = await orderService.getExpiredOrders();
+      setExpiredOrders(response.expired_orders || []);
+    } catch (error) {
+      console.error('Error loading expired orders:', error);
+      toast.error('Failed to load expired orders');
+    }
+  };
+
+  // Trigger auto-cancellation
+  const triggerAutoCancellation = async () => {
+    setIsAutoCancelLoading(true);
+    try {
+      const response = await orderService.triggerAutoCancelExpiredOrders();
+      toast.success(`Successfully cancelled ${response.cancelled_count} expired orders`);
+      
+      // Refresh orders and expired orders
+      await Promise.all([loadOrders(), loadExpiredOrders()]);
+    } catch (error) {
+      console.error('Error triggering auto-cancellation:', error);
+      toast.error('Failed to cancel expired orders');
+    } finally {
+      setIsAutoCancelLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadOrders();
+    loadExpiredOrders();
   }, []);
 
   // Filter orders based on search term, status filter, and active tab
@@ -841,6 +877,25 @@ export default function AdminOrdersPage() {
               </SelectContent>
             </Select>
             
+            <Button 
+              onClick={() => setShowExpiredOrders(!showExpiredOrders)} 
+              variant="outline" 
+              className="text-orange-600 border-orange-600 hover:bg-orange-50"
+            >
+              <AlertTriangle className="h-4 w-4 mr-2" />
+              Expired ({expiredOrders.length})
+            </Button>
+            
+            <Button 
+              onClick={triggerAutoCancellation} 
+              variant="outline" 
+              className="text-red-600 border-red-600 hover:bg-red-50"
+              disabled={isAutoCancelLoading}
+            >
+              <Zap className="h-4 w-4 mr-2" />
+              {isAutoCancelLoading ? 'Cancelling...' : 'Auto Cancel'}
+            </Button>
+            
             <Button onClick={loadOrders} variant="outline" size="icon">
               <RefreshCw className="h-4 w-4" />
             </Button>
@@ -872,6 +927,64 @@ export default function AdminOrdersPage() {
               Delivered ({counts.delivered})
             </TabsTrigger>
           </TabsList>
+
+          {/* Expired Orders Section */}
+          {showExpiredOrders && (
+            <div className="mt-6 mb-6">
+              <Card className="border-orange-200 bg-orange-50">
+                <div className="p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="h-5 w-5 text-orange-600" />
+                      <h3 className="font-semibold text-orange-900">
+                        Expired Orders ({expiredOrders.length})
+                      </h3>
+                    </div>
+                    <Button 
+                      onClick={triggerAutoCancellation} 
+                      variant="destructive"
+                      size="sm"
+                      disabled={isAutoCancelLoading || expiredOrders.length === 0}
+                    >
+                      <Zap className="h-4 w-4 mr-2" />
+                      {isAutoCancelLoading ? 'Cancelling...' : `Cancel ${expiredOrders.length} Orders`}
+                    </Button>
+                  </div>
+                  
+                  {expiredOrders.length === 0 ? (
+                    <p className="text-orange-700">No expired orders found.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="text-sm text-orange-700 mb-3">
+                        These orders have been pending or failed for more than 1 hour and should be cancelled:
+                      </p>
+                      <div className="grid gap-2 max-h-60 overflow-y-auto">
+                        {expiredOrders.map((order) => (
+                          <div key={order.id} className="flex items-center justify-between p-3 bg-white rounded border">
+                            <div className="flex items-center gap-3">
+                              <div>
+                                <div className="font-medium">Order #{order.id}</div>
+                                <div className="text-sm text-gray-600">
+                                  Customer: {order.customer_id} • Status: {order.status}
+                                  {order.payment_status === 'failed' && ' • Payment Failed'}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-medium">${order.total_amount}</div>
+                              <div className="text-sm text-red-600">
+                                {order.minutes_elapsed} minutes elapsed
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            </div>
+          )}
 
           <TabsContent value={activeTab} className="mt-6">
             {filteredOrders.length === 0 ? (

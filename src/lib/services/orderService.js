@@ -177,6 +177,19 @@ const orderService = {
     
     return statusText;
   },
+
+  // Auto-cancellation methods (Admin only)
+  // Get expired orders that should be auto-cancelled
+  async getExpiredOrders() {
+    const response = await api.get('/admin/orders/expired');
+    return response.data;
+  },
+
+  // Manually trigger auto-cancellation of expired orders
+  async triggerAutoCancelExpiredOrders() {
+    const response = await api.post('/admin/orders/auto-cancel-expired');
+    return response.data;
+  },
 };
 
 export default orderService;

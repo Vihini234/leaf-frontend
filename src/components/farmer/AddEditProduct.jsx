@@ -22,16 +22,6 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
-const unitOptions = [
-  { value: 'kg', label: 'Kilogram (kg)' },
-  { value: 'g', label: 'Gram (g)' },
-  { value: 'l', label: 'Liter (l)' },
-  { value: 'ml', label: 'Milliliter (ml)' },
-  { value: 'lb', label: 'Pound (lb)' },
-  { value: 'packets', label: 'Packets' },
-  { value: 'pieces', label: 'Pieces' },
-];
-
 const productSchema = z.object({
   localized_names: z
     .object({
@@ -174,6 +164,15 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
   const [selectedImage, setSelectedImage] = useState(null);
   const [errors, setErrors] = useState({});
   const [categories, setCategories] = useState([]);
+  const [units, setUnits] = useState([
+    { value: 'kg', label: 'Kilogram (kg)' },
+    { value: 'g', label: 'Gram (g)' },
+    { value: 'l', label: 'Liter (l)' },
+    { value: 'ml', label: 'Milliliter (ml)' },
+    { value: 'lb', label: 'Pound (lb)' },
+    { value: 'packets', label: 'Packets' },
+    { value: 'pieces', label: 'Pieces' },
+  ]);
 
   // Set up default values for add/edit
   const defaultValues = React.useMemo(
@@ -544,7 +543,7 @@ function ProductForm({ open, onOpenChange, onProductAdded, product, drawerSide =
                           <SelectValue placeholder="Select unit" />
                         </SelectTrigger>
                         <SelectContent>
-                          {unitOptions.map((opt) => (
+                          {units.map((opt) => (
                             <SelectItem key={opt.value} value={opt.value}>
                               {opt.label}
                             </SelectItem>
