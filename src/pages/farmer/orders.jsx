@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { farmerService } from '@/lib/services';
 import orderService from '@/lib/services/orderService';
 import { Card } from '@/components/ui/card';
 import SidebarLayout from '@/components/layouts/SidebarLayout';
+import OrderItemCard from '@/components/farmer/OrderItemCard';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/hooks/useAuth';
 
@@ -14,24 +15,24 @@ export default function FarmerOrdersPage() {
   const [error, setError] = useState(null);
   const [markingReady, setMarkingReady] = useState(null);
 
-  useEffect(() => {
-    async function fetchOrders() {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await farmerService.getOrders(user?.id);
-        setOrders(response.data || response.orders || []);
-      } catch (err) {
-        setError(err.message || 'Failed to load orders');
-      } finally {
-        setLoading(false);
-      }
-    }
+  const fetchOrders = useCallback(async () => {
+    if (!user?.id) return;
     
-    if (user?.id) {
-      fetchOrders();
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await farmerService.getOrders(user?.id);
+      setOrders(response.data || response.orders || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load orders');
+    } finally {
+      setLoading(false);
     }
-  }, [user?.id]);  let content;
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);  let content;
   if (loading) {
     // Animated skeleton placeholders for loading state
     content = (
@@ -103,24 +104,14 @@ export default function FarmerOrdersPage() {
                   <div className="font-semibold mb-2 text-gray-800 dark:text-gray-100">Items</div>
                   <div className="flex flex-col gap-3">
                     {(order.items || []).map(item => (
-                      <div
+                      <OrderItemCard
                         key={item.id || item.product_id}
-                        className="flex items-center gap-4 bg-gray-50 dark:bg-zinc-800 rounded-lg p-3 border border-gray-100 dark:border-zinc-700 shadow-sm"
-                      >
-                        {item.image_url && (
-                          <img
-                            src={item.image_url}
-                            alt={item.product_name}
-                            className="w-14 h-14 object-cover rounded border border-gray-200 dark:border-zinc-700 bg-white"
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate text-gray-900 dark:text-gray-100">{item.product_name}</div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Qty: {item.quantity} x Rs {item.unit_price}</div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">Unit: {item.amount_per_unit} {item.unit}</div>
-                        </div>
-                        <div className="text-sm font-semibold text-right text-green-700 dark:text-green-400 whitespace-nowrap">Rs {item.total_price}</div>
-                      </div>
+                        item={item}
+                        onItemUpdated={() => {
+                          // Refresh orders when an item is updated
+                          fetchOrders();
+                        }}
+                      />
                     ))}
                   </div>
                 </div>

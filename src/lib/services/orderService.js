@@ -190,6 +190,19 @@ const orderService = {
     const response = await api.post('/admin/orders/auto-cancel-expired');
     return response.data;
   },
+
+  // Farmer item-level management methods
+  // Cancel individual order item by farmer
+  async cancelOrderItem(itemId, reason = 'Out of stock') {
+    const response = await api.put(`/farmer/order-items/${itemId}/cancel`, { reason });
+    return response.data;
+  },
+
+  // Update order item status by farmer
+  async updateOrderItemStatus(itemId, status) {
+    const response = await api.put(`/farmer/order-items/${itemId}/status`, { status });
+    return response.data;
+  },
 };
 
 export default orderService;
