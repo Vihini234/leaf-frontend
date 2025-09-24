@@ -96,9 +96,9 @@ export function SidebarLayout({ children, role = 'admin', title, subtitle, actio
       { icon: Home, label: t('dashboard'), href: '/' },
       { icon: Tractor, label: t('farmDetails'), href: '/farmer/farm-details' },
       { icon: Package, label: t('myProducts'), href: '/farmer/products', disabled: false },
-      { icon: ShoppingBag, label: 'Orders', href: '/farmer/orders', disabled: false },
-      { icon: DollarSign, label: 'My Payouts', href: '/farmer/payouts', disabled: false },
-      { icon: BarChart3, label: 'Analytics', href: '/farmer/analytics', disabled: true },
+      { icon: ShoppingBag, label: t('orders'), href: '/farmer/orders', disabled: false },
+      { icon: DollarSign, label: t('myPayouts'), href: '/farmer/payouts', disabled: false },
+      { icon: BarChart3, label: t('analytics'), href: '/farmer/analytics', disabled: true },
       { icon: Settings, label: t('profile'), href: '/profile' },
     ],
     'delivery-agent': [
