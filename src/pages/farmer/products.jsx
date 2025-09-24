@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import SidebarLayout from '@/components/layouts/SidebarLayout.jsx';
 import { Button } from '@/components/ui/button';
-import { Loader2, Plus, Trash2, Pencil } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Loader2, Trash2, Pencil, Save, RotateCcw, Search } from 'lucide-react';
 import { farmerService } from '@/lib/services';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -18,45 +19,27 @@ const FarmerProducts = () => {
   const [pageSize, setPageSize] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editProduct, setEditProduct] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
-  // Inline inventory update handler
-  const handleInventoryInput = (productId, value) => {
-    setInventoryEdits((prev) => ({ ...prev, [productId]: value }));
-  };
+  const [searchQuery, setSearchQuery] = useState('');
+  const [inventoryEdits, setInventoryEdits] = useState({});
+  const [savingInventory, setSavingInventory] = useState(null);
 
-  const handleSaveInventory = async (productId) => {
-    setSavingInventory(productId);
-    try {
-      const qty = Number(inventoryEdits[productId]);
-      if (!Number.isFinite(qty) || qty < 0) {
-        toast.error('Invalid quantity');
-        setSavingInventory(null);
-        return;
-      }
-      await farmerService.updateInventory(productId, { quantity_available: qty }, user.id);
-      toast.success('Inventory updated!');
-      setInventoryEdits((prev) => ({ ...prev, [productId]: undefined }));
-      fetchProducts(pageIndex, pageSize);
-    } catch (err) {
-      toast.error(err.message || 'Failed to update inventory');
-    } finally {
-      setSavingInventory(null);
-    }
-  };
 
-  // Removed unused reset function
-
-  const fetchProducts = async (pageIdx = 0, size = 10) => {
+  const fetchProducts = useCallback(async (pageIdx = 0, size = 10, search = '') => {
     if (!user?.id) return;
-    setLoading(true);
     try {
+      const filters = {};
+      if (search.trim()) {
+        filters.product_name = search.trim();
+      }
+      
       const response = await farmerService.getProducts({
         farmerId: user.id,
         page: pageIdx + 1,
         limit: size,
+        filters,
       });
       if (response.success && Array.isArray(response.data)) {
         setProducts(response.data);
@@ -65,17 +48,56 @@ const FarmerProducts = () => {
       }
     } catch {
       // Optionally handle error
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
-    fetchProducts(pageIndex, pageSize);
-  }, [user, pageIndex, pageSize]);
+    fetchProducts(pageIndex, pageSize, searchQuery);
+  }, [user?.id, pageIndex, pageSize, searchQuery, fetchProducts]);
 
-  // No infinite scroll for datagrid
+  // Inventory management functions
+  const handleInventoryInput = (productId, value) => {
+    setInventoryEdits((prev) => ({ ...prev, [productId]: value }));
+  };
+
+  const handleSaveInventory = async (productId) => {
+    setSavingInventory(productId);
+    try {
+      const value = inventoryEdits[productId];
+      const qty = Number(value);
+      if (!Number.isFinite(qty) || qty < 0) {
+        toast.error('Invalid quantity');
+        setSavingInventory(null);
+        return;
+      }
+
+      await farmerService.updateInventory(productId, { 
+        quantity_available: qty,
+        adjustment_type: 'set',
+        adjustment_reason: 'Manual adjustment from products page'
+      }, user.id);
+      
+      toast.success('Inventory updated successfully!');
+      setInventoryEdits((prev) => ({ ...prev, [productId]: undefined }));
+      fetchProducts(pageIndex, pageSize, searchQuery);
+    } catch (err) {
+      toast.error(err.message || 'Failed to update inventory');
+    } finally {
+      setSavingInventory(null);
+    }
+  };
+
+  const handleResetInventoryEdit = (productId) => {
+    setInventoryEdits((prev) => ({ ...prev, [productId]: undefined }));
+  };
+
+  // Search functionality
+  const handleSearch = (e) => {
+    const value = e.target.value;
+    setSearchQuery(value);
+    setPageIndex(0); // Reset to first page when searching
+  };
 
   const handleDeleteProduct = async (productId) => {
     setDeletingId(productId);
@@ -83,7 +105,7 @@ const FarmerProducts = () => {
       const response = await farmerService.deleteProduct(productId, user.id);
       if (response.success) {
         toast.success('Product deleted successfully!');
-        fetchProducts(pageIndex, pageSize);
+        fetchProducts(pageIndex, pageSize, searchQuery);
       } else {
         toast.error(response.message || 'Failed to delete product');
       }
@@ -97,7 +119,7 @@ const FarmerProducts = () => {
   const handleStatusChange = async (productId, is_active) => {
     try {
       await farmerService.updateProduct(productId, { is_active }, user?.id);
-      fetchProducts(pageIndex, pageSize);
+      fetchProducts(pageIndex, pageSize, searchQuery);
     } catch (err) {
       toast.error(err.message || 'Failed to update status');
     }
@@ -170,9 +192,53 @@ const FarmerProducts = () => {
       width: 120,
     },
     {
-      header: t('qty'),
+      header: t('inventory'),
       accessorKey: 'quantity_available',
-      width: 80,
+      cell: ({ row }) => {
+        const productId = row.original.id;
+        const currentEdit = inventoryEdits[productId];
+        const hasEdit = currentEdit !== undefined;
+        const isSaving = savingInventory === productId;
+        
+        return (
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              min="0"
+              value={hasEdit ? currentEdit : row.original.quantity_available || 0}
+              onChange={(e) => handleInventoryInput(productId, e.target.value)}
+              className="w-16 h-8 text-sm"
+              disabled={isSaving}
+            />
+            {hasEdit && (
+              <>
+                <Button
+                  size="sm"
+                  onClick={() => handleSaveInventory(productId)}
+                  disabled={isSaving}
+                  className="px-1 h-8"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Save className="h-3 w-3" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleResetInventoryEdit(productId)}
+                  disabled={isSaving}
+                  className="px-1 h-8"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      },
+      width: 140,
     },
     {
       header: t('status'),
@@ -220,8 +286,22 @@ const FarmerProducts = () => {
           {t('myProducts')}
         </span>
       }
-      subtitle={t('manageAndViewYourFarmProducts')}
+      subtitle={t('manageAndViewYourFarmProductsAndInventory') || 'Manage your farm products and inventory'}
     >
+      {/* Search Bar */}
+      <div className="mb-4">
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+          <Input
+            type="text"
+            placeholder={t('searchProducts') || 'Search products...'}
+            value={searchQuery}
+            onChange={handleSearch}
+            className="pl-10"
+          />
+        </div>
+      </div>
+
       <DataTable
         columns={columns}
         data={products}
@@ -245,7 +325,7 @@ const FarmerProducts = () => {
         }}
         onProductAdded={() => {
           setPageIndex(0);
-          fetchProducts(0, pageSize);
+          fetchProducts(0, pageSize, searchQuery);
         }}
         product={editProduct ? { ...editProduct, product_id: editProduct.id } : null}
       />

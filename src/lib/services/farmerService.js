@@ -64,6 +64,8 @@ export const farmerService = {
     return response.data;
   },
 
+
+
   // Update Farmer Product Inventory
   updateInventory: async (productId, inventoryData, farmerId) => {
     if (!farmerId) throw new Error('Farmer ID is required');
@@ -71,6 +73,8 @@ export const farmerService = {
     const response = await api.put(`/farmer/${farmerId}/inventory/${productId}`, inventoryData);
     return response.data;
   },
+
+
 
   // Update Farmer Product Price
   updateProduct: async (productId, productData, farmerId) => {
