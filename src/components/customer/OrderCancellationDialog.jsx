@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '@/lib/currency';
 import paymentService from '@/lib/services/paymentService';
+import { orderService } from '@/lib/services';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -72,7 +73,7 @@ export default function OrderCancellationDialog({
       setLoading(true);
       setStep('processing');
       
-      const response = await paymentService.processRefund(
+      const response = await orderService.cancelOrderByCustomer(
         order.id, 
         reason || 'requested_by_customer'
       );
