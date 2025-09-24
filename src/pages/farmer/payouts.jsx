@@ -207,7 +207,7 @@ export default function FarmerPayoutsDashboard() {
             <div className="space-y-1">
               <h4 className="font-medium text-blue-900">Cancellation Compensation</h4>
               <p className="text-sm text-blue-700">
-                When customers cancel orders within 5+ hours, you receive 30% of the order value as compensation 
+                When customers cancel orders within 12+ hours, you receive 30% of the order value as compensation 
                 for prepared products. This helps cover your preparation costs and time invested.
               </p>
             </div>
@@ -352,8 +352,8 @@ export default function FarmerPayoutsDashboard() {
                 <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
                   <h4 className="font-medium text-purple-900 mb-2">How Cancellation Compensation Works</h4>
                   <ul className="text-sm text-purple-700 space-y-1">
-                    <li>• Orders cancelled within 5 hours: No compensation (5% customer fee only)</li>
-                    <li>• Orders cancelled after 5 hours: You receive 30% of order value</li>
+                    <li>• Orders cancelled within 12 hours: No compensation (5% customer fee only)</li>
+                    <li>• Orders cancelled after 12 hours: You receive 30% of order value</li>
                     <li>• Compensation is automatically processed within 24 hours</li>
                     <li>• This helps cover preparation costs and time invested</li>
                   </ul>

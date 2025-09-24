@@ -314,7 +314,7 @@ export default function PaymentAnalytics() {
                       <p className="text-2xl font-bold text-blue-600">
                         {statistics?.early_cancellations || 0}
                       </p>
-                      <p className="text-xs text-gray-500">Within 5 hours</p>
+                      <p className="text-xs text-gray-500">Within 12 hours</p>
                     </div>
                     <CheckCircle className="h-8 w-8 text-blue-500" />
                   </div>
@@ -329,7 +329,7 @@ export default function PaymentAnalytics() {
                       <p className="text-2xl font-bold text-red-600">
                         {statistics?.late_cancellations || 0}
                       </p>
-                      <p className="text-xs text-gray-500">After 5 hours</p>
+                      <p className="text-xs text-gray-500">After 12 hours</p>
                     </div>
                     <AlertTriangle className="h-8 w-8 text-red-500" />
                   </div>
@@ -363,7 +363,7 @@ export default function PaymentAnalytics() {
                   {/* Early vs Late Comparison */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="p-4 border rounded-lg">
-                      <h4 className="font-semibold text-green-700 mb-2">Early Cancellations (≤5 hours)</h4>
+                      <h4 className="font-semibold text-green-700 mb-2">Early Cancellations (≤12 hours)</h4>
                       <div className="space-y-2">
                         <div className="flex justify-between">
                           <span>Count:</span>
@@ -385,7 +385,7 @@ export default function PaymentAnalytics() {
                     </div>
 
                     <div className="p-4 border rounded-lg">
-                      <h4 className="font-semibold text-red-700 mb-2">Late Cancellations (&gt;5 hours)</h4>
+                      <h4 className="font-semibold text-red-700 mb-2">Late Cancellations (&gt;12 hours)</h4>
                       <div className="space-y-2">
                         <div className="flex justify-between">
                           <span>Count:</span>

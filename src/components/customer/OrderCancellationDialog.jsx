@@ -149,7 +149,7 @@ export default function OrderCancellationDialog({
       );
     }
 
-    const isFeeCharged = breakdown.hours_elapsed > 5;
+    const isFeeCharged = breakdown.hours_elapsed > 12;
 
     return (
       <div className="space-y-6">
@@ -240,7 +240,7 @@ export default function OrderCancellationDialog({
                   Late Cancellation Fee
                 </h4>
                 <p className="text-sm text-orange-600 dark:text-orange-400 mt-1">
-                  Since you're cancelling after 5 hours, a portion (30%) will be allocated to the farmers 
+                  Since you're cancelling after 12 hours, a portion (30%) will be allocated to the farmers 
                   as compensation for their preparation work.
                 </p>
               </div>
