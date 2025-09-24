@@ -23,6 +23,7 @@ const FarmerProducts = () => {
   const [editProduct, setEditProduct] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [inventoryEdits, setInventoryEdits] = useState({});
   const [savingInventory, setSavingInventory] = useState(null);
 
@@ -32,7 +33,8 @@ const FarmerProducts = () => {
     try {
       const filters = {};
       if (search.trim()) {
-        filters.product_name = search.trim();
+        filters.name = search.trim();
+        console.log('Searching for products with name:', search.trim());
       }
       
       const response = await farmerService.getProducts({
@@ -51,10 +53,18 @@ const FarmerProducts = () => {
     }
   }, [user?.id]);
 
+  // Debounce search query
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery]);
+
   useEffect(() => {
     if (!user?.id) return;
-    fetchProducts(pageIndex, pageSize, searchQuery);
-  }, [user?.id, pageIndex, pageSize, searchQuery, fetchProducts]);
+    fetchProducts(pageIndex, pageSize, debouncedSearchQuery);
+  }, [user?.id, pageIndex, pageSize, debouncedSearchQuery, fetchProducts]);
 
   // Inventory management functions
   const handleInventoryInput = (productId, value) => {
@@ -80,7 +90,7 @@ const FarmerProducts = () => {
       
       toast.success('Inventory updated successfully!');
       setInventoryEdits((prev) => ({ ...prev, [productId]: undefined }));
-      fetchProducts(pageIndex, pageSize, searchQuery);
+      fetchProducts(pageIndex, pageSize, debouncedSearchQuery);
     } catch (err) {
       toast.error(err.message || 'Failed to update inventory');
     } finally {
@@ -95,6 +105,7 @@ const FarmerProducts = () => {
   // Search functionality
   const handleSearch = (e) => {
     const value = e.target.value;
+    console.log('Search input changed:', value);
     setSearchQuery(value);
     setPageIndex(0); // Reset to first page when searching
   };
@@ -105,7 +116,7 @@ const FarmerProducts = () => {
       const response = await farmerService.deleteProduct(productId, user.id);
       if (response.success) {
         toast.success('Product deleted successfully!');
-        fetchProducts(pageIndex, pageSize, searchQuery);
+        fetchProducts(pageIndex, pageSize, debouncedSearchQuery);
       } else {
         toast.error(response.message || 'Failed to delete product');
       }
@@ -119,7 +130,7 @@ const FarmerProducts = () => {
   const handleStatusChange = async (productId, is_active) => {
     try {
       await farmerService.updateProduct(productId, { is_active }, user?.id);
-      fetchProducts(pageIndex, pageSize, searchQuery);
+      fetchProducts(pageIndex, pageSize, debouncedSearchQuery);
     } catch (err) {
       toast.error(err.message || 'Failed to update status');
     }
@@ -325,7 +336,7 @@ const FarmerProducts = () => {
         }}
         onProductAdded={() => {
           setPageIndex(0);
-          fetchProducts(0, pageSize, searchQuery);
+          fetchProducts(0, pageSize, debouncedSearchQuery);
         }}
         product={editProduct ? { ...editProduct, product_id: editProduct.id } : null}
       />
