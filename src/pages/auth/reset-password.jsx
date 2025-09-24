@@ -54,35 +54,13 @@ export default function ResetPasswordPage() {
     }
   };
 
-  const validatePassword = (pwd) => {
-    if (pwd.length < 8) {
-      return 'Password must be at least 8 characters long';
-    }
-    if (!/(?=.*[a-z])/.test(pwd)) {
-      return 'Password must contain at least one lowercase letter';
-    }
-    if (!/(?=.*[A-Z])/.test(pwd)) {
-      return 'Password must contain at least one uppercase letter';
-    }
-    if (!/(?=.*\d)/.test(pwd)) {
-      return 'Password must contain at least one number';
-    }
-    return null;
-  };
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     setMessage('');
-
-    // Validate password
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      setError(passwordError);
-      setLoading(false);
-      return;
-    }
 
     // Check password confirmation
     if (password !== confirmPassword) {
@@ -112,20 +90,7 @@ export default function ResetPasswordPage() {
     }
   };
 
-  const getPasswordStrength = (pwd) => {
-    let score = 0;
-    if (pwd.length >= 8) score++;
-    if (/(?=.*[a-z])/.test(pwd)) score++;
-    if (/(?=.*[A-Z])/.test(pwd)) score++;
-    if (/(?=.*\d)/.test(pwd)) score++;
-    if (/(?=.*[!@#$%^&*])/.test(pwd)) score++;
-    
-    if (score < 2) return { strength: 'weak', color: 'bg-red-500', text: 'Weak' };
-    if (score < 4) return { strength: 'medium', color: 'bg-yellow-500', text: 'Medium' };
-    return { strength: 'strong', color: 'bg-green-500', text: 'Strong' };
-  };
 
-  const passwordStrength = password ? getPasswordStrength(password) : null;
 
   if (verifying) {
     return (
@@ -279,39 +244,7 @@ export default function ResetPasswordPage() {
                   </Button>
                 </div>
                 
-                {password && passwordStrength && (
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1">
-                        <div 
-                          className={`h-1 rounded-full transition-all ${passwordStrength.color}`}
-                          style={{ width: `${(password.length >= 8 ? 1 : 0) * 25 + (/(?=.*[a-z])/.test(password) ? 1 : 0) * 25 + (/(?=.*[A-Z])/.test(password) ? 1 : 0) * 25 + (/(?=.*\d)/.test(password) ? 1 : 0) * 25}%` }}
-                        />
-                      </div>
-                      <span className={`text-xs font-medium ${passwordStrength.strength === 'weak' ? 'text-red-600' : passwordStrength.strength === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>
-                        {passwordStrength.text}
-                      </span>
-                    </div>
-                    <div className="text-xs text-gray-500 space-y-1">
-                      <div className="flex items-center gap-1">
-                        <div className={`w-1 h-1 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        At least 8 characters
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <div className={`w-1 h-1 rounded-full ${/(?=.*[a-z])/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        One lowercase letter
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <div className={`w-1 h-1 rounded-full ${/(?=.*[A-Z])/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        One uppercase letter
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <div className={`w-1 h-1 rounded-full ${/(?=.*\d)/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                        One number
-                      </div>
-                    </div>
-                  </div>
-                )}
+
               </div>
 
               <div className="space-y-2">
