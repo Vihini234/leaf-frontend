@@ -179,14 +179,26 @@ function OrderCard({ order, onViewDetails, onUnassignAgent, onAssignAgent, onUpd
         </div>
       </div>
 
-      {/* Show only first 2 items */}
+      {/* Show only first 2 items with farmer district info */}
       {order.items && order.items.length > 0 && (
         <div className="mb-3">
-          <div className="text-xs text-muted-foreground space-y-1">
+          <div className="text-xs text-muted-foreground space-y-2">
             {order.items.slice(0, 2).map((item, index) => (
-              <div key={`${order.id}-item-${index}`} className="flex justify-between">
-                <span>{item.product_name} x {item.quantity}</span>
-                <span>{formatPrice(item.total_price)}</span>
+              <div key={`${order.id}-item-${index}`} className="border-l-2 border-green-200 pl-2">
+                <div className="flex justify-between">
+                  <span className="font-medium">{item.product_name} x {item.quantity}</span>
+                  <span>{formatPrice(item.total_price)}</span>
+                </div>
+                {(item.farmer_name || item.farmer_district) && (
+                  <div className="flex items-center gap-1 text-xs text-green-600 mt-1">
+                    <User className="h-2 w-2" />
+                    <span>
+                      {item.farmer_name && `${item.farmer_name}`}
+                      {item.farmer_name && item.farmer_district && ' • '}
+                      {item.farmer_district && `${item.farmer_district} District`}
+                    </span>
+                  </div>
+                )}
               </div>
             ))}
             {order.items.length > 2 && (
@@ -430,14 +442,27 @@ function OrderDetailsDialog({
               </h3>
               <div className="space-y-2">
                 {order.items?.map((item, index) => (
-                  <div key={`dialog-${order.id}-item-${index}`} className="flex justify-between items-center py-3 px-4 border rounded-lg">
-                    <div className="flex-1">
-                      <div className="font-medium">{item.product_name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {item.quantity} × {formatPrice(item.unit_price)} each
+                  <div key={`dialog-${order.id}-item-${index}`} className="py-3 px-4 border rounded-lg border-l-4 border-l-green-500">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="font-medium">{item.product_name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {item.quantity} × {formatPrice(item.unit_price)} each
+                        </div>
+                        {(item.farmer_name || item.farmer_district) && (
+                          <div className="flex items-center gap-1 text-sm text-green-600 mt-2">
+                            <User className="h-3 w-3" />
+                            <span className="font-medium">Farmer:</span>
+                            <span>
+                              {item.farmer_name && `${item.farmer_name}`}
+                              {item.farmer_name && item.farmer_district && ', '}
+                              {item.farmer_district && `${item.farmer_district} District`}
+                            </span>
+                          </div>
+                        )}
                       </div>
+                      <div className="font-semibold">{formatPrice(item.total_price)}</div>
                     </div>
-                    <div className="font-semibold">{formatPrice(item.total_price)}</div>
                   </div>
                 ))}
                 
@@ -580,12 +605,33 @@ function AssignmentDialog({
         </DialogHeader>
         <div className="space-y-4">
           {selectedOrder && (
-            <div className="p-3 bg-muted/50 rounded-lg">
-              <div className="text-sm font-medium">Delivery to:</div>
-              <div className="text-sm text-muted-foreground">{selectedOrder.delivery_address}</div>
-              {selectedOrder.district_id && (
-                <div className="text-xs text-muted-foreground mt-1">
-                  District: {districts.find(d => d.id === selectedOrder.district_id)?.name || `ID: ${selectedOrder.district_id}`}
+            <div className="space-y-3">
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <div className="text-sm font-medium">Customer Delivery:</div>
+                <div className="text-sm text-muted-foreground">{selectedOrder.delivery_address}</div>
+                {selectedOrder.district_id && (
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Customer District: {districts.find(d => d.id === selectedOrder.district_id)?.name || `ID: ${selectedOrder.district_id}`}
+                  </div>
+                )}
+              </div>
+              
+              {selectedOrder.items && selectedOrder.items.length > 0 && (
+                <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <div className="text-sm font-medium text-green-800 mb-2">Farmer Locations:</div>
+                  <div className="space-y-1">
+                    {selectedOrder.items
+                      .filter((item, index, self) => 
+                        item.farmer_district && 
+                        self.findIndex(i => i.farmer_district === item.farmer_district) === index
+                      )
+                      .map((item, index) => (
+                        <div key={index} className="text-xs text-green-700">
+                          • {item.farmer_district} District
+                          {item.farmer_name && ` (${item.farmer_name})`}
+                        </div>
+                      ))}
+                  </div>
                 </div>
               )}
             </div>
