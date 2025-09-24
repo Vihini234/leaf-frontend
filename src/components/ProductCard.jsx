@@ -21,6 +21,7 @@ import {
 
 import { useState as useDialogState } from 'react';
 import ProductDetailsDialog from '@/components/ProductDetailsDialog';
+import { StarRating } from '@/components/ui/star-rating';
 
 export function ProductCard({ product, className, ...props }) {
   // Only show discount if discounted_price and price are valid numbers, price > 0, and discounted_price < price
@@ -189,6 +190,14 @@ export function ProductCard({ product, className, ...props }) {
               {product.brand && (
                 <span className="text-xs text-muted-foreground">{product.brand}</span>
               )}
+              {/* Star Rating */}
+              <StarRating 
+                rating={product.rating?.average_rating || 0} 
+                totalReviews={product.rating?.total_reviews || 0}
+                size="sm"
+                showCount={product.rating?.total_reviews > 0}
+                className="mt-1"
+              />
             </div>
             <div className="flex flex-col gap-1 mt-2">
               {hasDiscount ? (
