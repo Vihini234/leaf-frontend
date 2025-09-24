@@ -14,6 +14,7 @@ import { AuthBackground } from '@/components/auth-background';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { authService, farmerService } from '@/lib/services';
 import { useNavigate } from 'react-router-dom';
+import { createSriLankanPhoneLengthSchema } from '@/lib/phone-validation-simple';
 
 // Validation schemas
 const loginSchema = z.object({
@@ -26,7 +27,7 @@ const signupSchema = z
     firstName: z.string().min(1, 'firstNameRequired'),
     lastName: z.string().min(1, 'lastNameRequired'),
     email: z.string().min(1, 'emailRequired').email('emailInvalid'),
-    phone: z.string().min(1, 'phoneRequired'),
+    phone: createSriLankanPhoneLengthSchema(true)(z),
     role: z.string().min(1, 'roleRequired'),
     district: z.string().nonempty('districtRequired'),
     password: z.string().min(8, 'passwordTooShort'),

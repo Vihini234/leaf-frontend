@@ -19,12 +19,13 @@ import { User, Lock, Trash2, Save, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import metadataService from '@/lib/services/metadataService';
 import { toast } from 'sonner';
+import { createSriLankanPhoneLengthSchema } from '@/lib/phone-validation-simple';
 
 // Validation schemas
 const profileSchema = z.object({
   first_name: z.string().min(1, 'firstNameRequired'),
   last_name: z.string().min(1, 'lastNameRequired'),
-  phone: z.string().regex(/^[\+]?[0-9\-\(\)\s]+$/, 'invalidPhoneFormat').optional().or(z.literal('')),
+  phone: createSriLankanPhoneLengthSchema(false)(z),
   address: z.string().optional(),
   district: z.number().min(1, 'districtRequired'),
 });
