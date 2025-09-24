@@ -190,6 +190,17 @@ export function ProductCard({ product, className, ...props }) {
               {product.brand && (
                 <span className="text-xs text-muted-foreground">{product.brand}</span>
               )}
+              {(product.farmer_name || (product.farmer_first_name && product.farmer_last_name)) && product.farmer_id && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/farmer/${product.farmer_id}/store`);
+                  }}
+                  className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-left hover:underline"
+                >
+                  {t('by')} {product.farmer_name || `${product.farmer_first_name} ${product.farmer_last_name}`}
+                </button>
+              )}
               {/* Star Rating */}
               <StarRating 
                 rating={product.rating?.average_rating || 0} 
@@ -260,7 +271,7 @@ export function ProductCard({ product, className, ...props }) {
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         productId={product.id}
-        fetchProductDetails={async (id) => product}
+        fetchProductDetails={async () => product}
       />
 
   {/* Login Required Alert */}

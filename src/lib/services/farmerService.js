@@ -95,6 +95,25 @@ export const farmerService = {
     const response = await api.get(`/farmer/${farmerId}/stats`);
     return response.data;
   },
+
+  // Get Farmer Store (public endpoint for customers)
+  getFarmerStore: async (farmerId, filters = {}) => {
+    if (!farmerId) throw new Error('Farmer ID is required');
+    try {
+      const response = await api.get(`/farmers/${farmerId}/store`, { params: filters });
+      return {
+        success: true,
+        data: response.data.data,
+        message: response.data.message
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Failed to fetch farmer store',
+        error: error.response?.data
+      };
+    }
+  },
 };
 
 export default farmerService;

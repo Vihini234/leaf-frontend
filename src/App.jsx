@@ -35,6 +35,11 @@ const App = () => {
               {/* Public routes */}
               <Route path="/login" element={<AuthForm />} />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="/farmer/:farmerId/store" element={
+                <React.Suspense fallback={<div>Loading...</div>}>
+                  {React.createElement(React.lazy(() => import('./pages/farmer-store.jsx')))}
+                </React.Suspense>
+              } />
               <Route path="/forgot-password" element={
                 <React.Suspense fallback={<div>Loading...</div>}>
                   {React.createElement(React.lazy(() => import('./pages/auth/forgot-password.jsx')))}
